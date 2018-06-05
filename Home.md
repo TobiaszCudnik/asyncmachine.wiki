@@ -52,7 +52,7 @@
   * [Logging](#logging)
   * [Consumer API overview](#consumer-api-overview)
     * [Promises, callbacks and emitters](#promises--callbacks-and-emitters)
-    * [OOP and functional APIs](#oop-and-functional-apis)
+    * [Object Oriented APIs](#oop-and-functional-apis)
       * [Prototypal inheritance](#prototypal-inheritance)
     * [TypeScript types generator](#typescript-types-generator)
 * [Debugging](#debugging)
@@ -126,10 +126,6 @@ interface IState {
 
 Considering that everything is a state, representing asynchrony can be achieved by creating two separate states - **in progress** and **done**. For example, when downloading a file, it would be `Downloading` and `Downloaded`. Having every meaningful action and event encapsulated as a state allows us to precisely react on input events. In case of the previous example, we could've had another states called `ButtonPressed`, which triggers the download, but makes a different decision in case the state `Downloading` is currently active. Same goes for `Downloaded` which can behave differently if there has been another `Downloading` state since the download process began.
 
-##### Exception as a state
-
-`TODO`
-
 ##### Mutating the state
 
 In AsyncMachine, **every state mutation is synchronous** and executed by a transition (but let's not worry about transitions just yet). This takes advantage of the event loop, which also is always synchronous during a single tick. Here are the most basic methods to alter the state of a machine:
@@ -187,14 +183,9 @@ const example = machine(state);
 
 The API for the clock is as trivial - `clock(state: string): number`. In most cases the calls to the clock are done by higher order functions, but being aware of the concept is crucial to understanding of how AsyncMachine works.
 
-#### Checking and waiting on a state
+#### Checking the current state
 
-Synchronous state checks are performed by the `is()` method, while asynchronous ones (that means waiting) with:
-
-* `when(states: string[]): Promise<void>`
-* `whenNot(states: string[]): Promise<void>`.
-
-`is()` method serves both asserting a state and getting the current one. Consider the following example:
+Synchronous state checks are performed by the `is()` method. It serves both asserting a state and getting the current one. Consider the following example:
 
 ```typescript
 const example = machine(["A", "B", "C"]);
@@ -250,7 +241,7 @@ List of handlers during a transition between `['A'] -> ['B']`, in the order of e
 * `A_end` - [final handler]()
 * `B_state` - [final handler]()
 
-This list can be different for [multi states]() and [self transitions]().
+This list will be a little bit different for [multi states]() and [self transitions]().
 
 #### Self transition handler
 
@@ -282,6 +273,22 @@ example.A_enter = function() {
 example.on("A_enter", function() {
   // handler's logic
 });
+```
+
+It's important to note, that when binding a listener using the [event emitter API]() it can be **executed immediately** in case:
+
+* `A_enter` and `A_state` when the state `A` is currently active
+* `A_exit` and `A_end` when the state `A` is currently in-active
+
+Example:
+
+```typescript
+const example = machine(["A"]);
+example.add(['A'])
+example.on("A_enter", function() {
+  console.log('executed')
+});
+// will print 'executed'
 ```
 
 ##### Params passing
@@ -559,9 +566,137 @@ example.add(["A", "B"]); // prints 'B', then 'A'
 
 ## Advanced topics
 
+Now once you have the basic understanding of the way AsyncMachine works we can dive deeper into more advanced subjects. Those are mostly extensions of the things already discussed.
+
+##### Exception as a state
+
+`TODO`
+
 ### The target object
 
+Defining methods on every new instance (like in all of the examples here) is usually not the best idea, but worry not, theres better ways. One of then is the **target object** and others are discussed in the [Object Oriented APIs section]().
+
+The `setTarget()` method simply redirects the [transition handler]() calls to an outside object. You can define and instantiete that object in whatever way works for you, so thats the most flexible solution.
+
+Example:
+
+```typescript
+const example = machine(['A']);
+class Target {
+  A_state() {
+    console.log('A_state')
+  }
+}
+const target = new Target()
+example.setTarget(target)
+example.add('A') // prints 'A_state'
+```
+
+In the example above the `A_state` method is defined on the Target's prototype and thus doesn't get duplicated with every instance. Calling super methods also works well with this solution, although you have to keep in mind that the default `Exception_state` handler is defined on the machine's prototype. Refer to the [exception handling section]() for more details.
+
+### Waiting for states sets
+
+While waiting for one specific state is easy by using the [event emitter API](), waiting for a set of active states isn't trivial. That's one AsyncMachine provides two async methods making it fairly easy:
+
+* `when(states: string[]): Promise<void>`
+* `whenNot(states: string[]): Promise<void>`
+
+`when` returns when all of the given states are set, while `whenNot` works the opposite - returns when all of the given state's aren't set. Remember that it's an `async` function, and waiting for it is equivalent of event emitter's `once` method, not `on` - that means the code after `await` will be executed only once. 
+
+Example:
+
+```typescript
+const example = machine({
+  A: {},
+  B: {}
+});
+async function waitTest() {
+  await example.when(['A', 'B'])
+  console.log('ok')
+}
+example.add("A");
+example.add("B"); // prints 'ok'
+example.is(); // -> ['A', 'B']
+```
+
 ### Pipes - connections between machines
+
+Modeling complex systems using one machine only is practically impossible. Just like relations, pipes between machines are supported on the engine level. You can achieve similar functionality by defining [event emitter handlers]() using [delayed mutations](), but the built in solution provides some additional features.
+
+`// TODO - list the features`
+
+Piping API looks like following:
+
+* `pipeRemove(
+    state: string,
+    machine: AsyncMachine,
+    target_state?: string,
+    flags?: PipeFlags)`
+* `pipeAll(machine: AsyncMachine, flags?: PipeFlags)`
+* `pipe(
+    states?: (TStates | BaseStates) | (TStates | BaseStates)[],
+    machine?: AsyncMachine,
+    flags?: PipeFlags)`
+
+Example:
+
+```typescript
+const m1 = machine(['A'])
+const m2 = machine(['A'])
+m1.pipe('A', m2)
+m1.add('A')
+m2.is() // -> ['A']
+```
+
+The default piping behavior acts as follows:
+* piped state in the target machine reflects the same state in the source machine
+* the mutation is not negotiable - this means the target machine can reject the state while the source machine still accepts it
+* mutation is scheduled on the target machine queue (more on that in the [queues section])
+
+You can modify the default behavior by passing `PipeFlags`, which are implemented as a binary enum. Only `NEGOTIATION` and `INVERT` can be mixed together though.
+
+Piping, similarly to **event emitter listeners** is executed right away in case the piped state is active (on in-active in case of `INVERT`).
+
+```typescript
+export enum PipeFlags {
+  NEGOTIATION = 1,
+  INVERT = 1 << 2,
+  LOCAL_QUEUE = 1 << 3,
+  // TODO write tests for this
+  NEGOTIATION_BOTH = 1 << 4
+}
+```
+
+Example of piping with a different name and negotiation:
+`// TODO example`
+
+Example of inverted piping with a different:
+```typescript
+import { PipeFlags } from 'asyncmachine'
+const m1 = machine(['A'])
+const m2 = machine(['Z'])
+m1.add('A')
+m1.pipe('A', m2, 'Z', PipeFlags.INVERT)
+m2.is() // -> ['Z']
+```
+
+Example of piping on the source's machine queue:
+`// TODO example`
+
+### Queue and machine locks
+
+Once you have more than one machine and let them talk to each other you can hit a new problem - the order of transitions across the them. Lets consider the following example:
+
+1. machine 1 is during a transition
+1. machine 1 tries to mutate machine 2
+1. machine 2 starts a transition
+1. machine 2 tries to mutate machine 1
+
+What happens now is that machine 1 can't take make a synchronous mutation, because it's **machine lock** is active. Instead the mutation gets **queued into it's local queue** and will be executed once the transition from the first step finishes.
+
+#### Queue locks
+
+#### Queue-based race condition
 
 ### Delayed mutations
 
@@ -585,15 +720,7 @@ addNext(...
 
 * state piping between machines
 
-### Queues
-
-* nested transitions queuing
-
-#### Machine locks
-
-#### Queue locks
-
-#### Queue-based race conditions
+### Mutations on external queues
 
 ### Logging
 
@@ -603,7 +730,7 @@ addNext(...
 
 #### Promises, callbacks and emitters
 
-#### OOP and functional APIs
+#### Object Oriented APIs
 
 ##### Prototypal inheritance
 
