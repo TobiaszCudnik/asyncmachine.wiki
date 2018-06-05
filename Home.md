@@ -30,9 +30,8 @@
       * [Calculating target states](#calculating-target-states)
       * [Negotiation handlers](#negotiation-handlers)
       * [Final handlers](#final-handlers)
-    * [Execution order](#execution-order)
     * [Abort functions](#abort-functions)
-    * [Exception during transitions](#exception-during-transitions)
+    * [Exception during transition handlers](#exception-during-transition-handlers)
   * [State relations](#state-relations)
     * [`add` relation](#-add--relation)
     * [`drop` relation](#-drop--relation)
@@ -40,7 +39,7 @@
     * [`after` relation](#-after--relation)
 * [Advanced topics](#advanced-topics)
   * [The target object](#the-target-object)
-  * [Piping - connecting machines together](#piping---connecting-machines-together)
+  * [Pipes - connections between machines](#pipes---connections-between-machines)
   * [Delayed mutations](#delayed-mutations)
     * [Delayed `add` mutation](#delayed--add--mutation)
     * [Delayed `set` mutation](#delayed--set--mutation)
@@ -54,8 +53,10 @@
   * [Consumer API overview](#consumer-api-overview)
     * [Promises, callbacks and emitters](#promises--callbacks-and-emitters)
     * [OOP and functional APIs](#oop-and-functional-apis)
+      * [Prototypal inheritance](#prototypal-inheritance)
     * [TypeScript types generator](#typescript-types-generator)
-* [Inspector](#inspector)
+* [Debugging](#debugging)
+  * [Inspector](#inspector)
 * [Terminology](#terminology)
 * [Further reading](#further-reading)
 
@@ -237,24 +238,30 @@ A transition is a [mutation]() of machine's active states to a different subset 
 
 #### Transition handlers
 
-Each state can define five [state handlers]() and many [transitional handlers]() used when transitioning **to** or **from** other states.
+Each state can define five [state handlers]() (`enter`, `exit`, `state`, `end` and `self`) and many [transitional handlers]() (eg `A_B`) used when transitioning **to** or **from** other states.
 
-Here's a list of handlers during a transition between `['A'] -> ['B']`, in the order of execution:
+List of handlers during a transition between `['A'] -> ['B']`, in the order of execution:
 
-* `A_exit` - [negotiation phase handler]()
-* `A_B` - [negotiation phase handler]()
-* `A_any` - [negotiation phase handler]()
-* `any_B` - [negotiation phase handler]()
-* `B_enter` - [negotiation phase handler]()
-* `A_end` - [final state handler]()
-* `B_state` - [final state handler]()
+* `A_exit` - [negotiation handler]()
+* `A_B` - [negotiation handler]()
+* `A_any` - [negotiation handler]()
+* `any_B` - [negotiation handler]()
+* `B_enter` - [negotiation handler]()
+* `A_end` - [final handler]()
+* `B_state` - [final handler]()
+
+This list can be different for [multi states]() and [self transitions]().
 
 #### Self transition handler
 
-In case of a transition between `['A'] -> ['A']` the called handlers would look like this:
+Purpose of self transiton handlers is to be able to react to a [mutation]() which has the same state **before and after the mutation**.
 
-* `A_self`
-* `A_state` (only for [multi states]())
+List of handlers during a transition between `['A'] -> ['A', 'B']`, in the order of execution:
+
+* `any_B` - [negotiation handler]()
+* `B_enter` - [negotiation handler]()
+* `A_self` - [final handler]() and a [self handler]()
+* `B_state` - [final handler]()
 
 ##### Definition
 
@@ -263,19 +270,23 @@ Transition handlers can be defined in two ways:
 * As an object method - on the machine itself, or on the [target object]()
 * As an event listener
 
-Example of both declarations for a `A_enter` [negotiation phase transition handler]():
+Example of both declaration types for an `A_enter` [negotiation phase transition handler]():
 
 ```typescript
 const example = machine(["A", "B"]);
 // method handler
-example.A_enter = function() {};
+example.A_enter = function() {
+  // handler's logic
+};
 // listener handler
-example.on("A_enter", function() {});
+example.on("A_enter", function() {
+  // handler's logic
+});
 ```
 
 ##### Params passing
 
-When you pass params to a [mutation method]() you can also provide additional parameters, besides the names of the [requested states](). Those parameters will be passed only to the [requested states]() and not to all the [target states](). Code example:
+When you pass params to one of the [mutation methods]() you can also provide additional parameters, besides the names of the [requested states](). Those parameters will be passed only to the [requested states]() and not to all the [target states](). Code example:
 
 ```typescript
 const example = machine({
@@ -286,7 +297,7 @@ const example = machine({
 example.A_state = function(param) {
   console.log("A", param);
 };
-example.A_state = function(param) {
+example.B_state = function(param) {
   console.log("B", param);
 };
 example.add("A", "param");
@@ -297,63 +308,139 @@ example.add("A", "param");
 
 #### Transition steps
 
-There's four steps to a transition:
+There's six steps to a transition:
 
 1.  Lock checks - this includes the [queue lock]() and the [machine lock](). See the [queues section]() for more info.
-1.  [Calculating the target states]() Active states of the machine after the transition is over.
-1.  [Negotiation handlers]() Handlers for each of the states which are about to be activated or de-activated. Every of which can say **NO** to abort the transition.
-1.  [Final handlers]() Handlers for each of the target states which do actual work (allocate / dispose resources, call APIs, etc).
+1.  [Calculating the target states]() - active states of the machine after the transition is over.
+1.  [Negotiation handlers]() - for each of the states which are about to be activated or de-activated. Every of which can say **NO** in which case the transition is cancelled.
+1.  Set the [target states]() as [active]()
+1.  [Final handlers]() - for each of the target states which do actual work (allocate and dispose resources, call APIs, etc).
+1.  Release the [machine lock]().
 
 ##### Calculating target states
 
-[Requested states]() combined with [active states]() and the [relations]() between them result in [target states]() of a transition. This phase is **abortable** - if not all of the [requested states]() gets accepted, the **transition is aborted**. The only exception to this rule are [auto states](), which can be accepted separately.
+[Requested states]() combined with [active states]() and the [relations]() between them result in [target states]() of a transition. This phase is **abortable** - if any of the [requested states]() gets rejected, the **transition is aborted**. The only exception to this rule are [auto states](), which can be accepted separately.
 
-`// TODO examples`
+Target states can be accessed using the **transition.to** reference.
+
+```typescript
+const example = machine({
+  A: { add: ["B"] },
+  B: {}
+});
+example.A_state = function() {
+  this.is(); // -> []
+  this.transition.to(); // -> ['A', 'B']
+};
+example.add("A");
+```
 
 ##### Negotiation handlers
 
-* handlers
-* pipes
-* listener handlers can still cancel transitions by returning `false`
+Negotiation handlers (`enter` and `exit`) get called as the third [transition step]() and allow every state participating in the transition (wheter it is a [requested](), [target](), one to be dropped or a [piped one]()) to abort the current transition by returning `false`. Negotiation handlers shouldn't be `async`, as the return will be ignored.
 
-`// TODO examples`
+Target states can be accessed using the `this.transition.to()` method, while `this.is()` still returns the base states (before the mutation).
+
+```typescript
+const example = machine({
+  A: { add: ["B"] },
+  B: {}
+});
+example.A_enter = function() {
+  return false;
+};
+example.add("A");
+```
 
 ##### Final handlers
 
-* handlers
-* pipes
+Final handlers (`state` and `end`) get called as the fifth [transition step](). Their purpose is to allocate and dispose resources, call APIs, and perform other actions with side effects. They can laverage [abort functions]() to achieve cancellation.
 
-`// TODO examples`
+Target states can be accessed using the `this.is()` method, while `this.transition.before()` returns the base states (before the mutation).
 
-#### Execution order
-
-* `A_exit`
-* `A_B`
-* `A_any`
-* `any_B`
-* `B_enter`
-* `A_end`
-* `B_state`
+```typescript
+const example = machine({
+  A: { add: ["B"] },
+  B: {}
+});
+example.A_enter = function() {
+  return false;
+};
+example.add("A");
+```
 
 #### Abort functions
 
-`// TODO examples`
+Because of the way the event loop works theres only two ways to cancel a function / method:
 
-#### Exception during transitions
+1.  Control-flow based (`return` or conditional statements)
+1.  Generators
 
-Exception during transition
+AsyncMachine makes the **control-flow based** cancellation fairly easy to use by laveraging a combination of states and their clocks. It exposes the `this.getAbort()` method which then returns a function. Calls to the returned function tell you if you should abort the execution or not. `getAbort` should be called inside of [final handlers]() and can be nested. In case of nesting, inner abort functions influence the outer ones.
 
-During negotiation
+Signature:
 
-1.  Simply aborts the whole transition
-2.  Exception state is called and the machine's state is still integral.
+```typescript
+getAbort(states: string[], abort?: () => boolean): () => boolean
+```
 
-During state calls
+Example:
 
-1.  Aborts the call chain and removed the non-called states from the active list.
-2.  Exception state is called and can handle the non-integral state by it own.
+```typescript
+import delay from "delay";
+const example = machine({
+  A: {}
+});
+example.A_state = async function() {
+  const abort = this.getAbort(["A"]);
+  // wait for 2 seconds
+  await delay(2000);
+  // at this point `abort()` returns true, as the state's A clock changed
+  // from 1 to 2
+  if (abort()) return;
+  // this line will never get executed
+};
+// set the state A and then set it again after a second
+example.add("A");
+setTimout(function() {
+  example.set("A");
+}, 1000);
+```
 
-`// TODO examples`
+`// TODO example of nested abort functions`
+
+#### Exception during transition handlers
+
+Exception thrown in one of the [negotiation handlers]():
+
+1.  Aborts the whole transition
+1.  State of the machine stays untouched
+1.  [Add mutation]() to the `Exception` state is prepended to the queue
+
+Exception thrown in one of the [final handlers]():
+
+1.  Transition is during the fourth step, so the machine's state has already been replaced with the target states
+1.  Not all of the [final handlers]() have been fully executed, so the machine's state isn't integral with the context
+1.  [Add mutation]() to the `Exception` state is prepended to the queue and the integrity should be manually restored
+
+Siguature of the `Exception_state` handler:
+
+```typescript
+Exception_state(
+    err: Error | TransitionException,
+    target_states: string[], // eg ['A', 'B']
+    base_states: string[], // eg ['A']
+    exception_src_handler: string, // eg 'A_enter'
+    async_target_states?: string[] // eg ['B']
+  )
+```
+
+TODO examples
+
+* exception during a negotiation handler
+* exception during a final handler
+* exception during a delayed mutation
+* exception during an exception handler
 
 ### State relations
 
@@ -518,9 +605,18 @@ addNext(...
 
 #### OOP and functional APIs
 
+##### Prototypal inheritance
+
 #### TypeScript types generator
 
-## Inspector
+## Debugging
+
+```typescript
+example.logLevel(1);
+example.statesToString(true);
+```
+
+### Inspector
 
 * [inspector / debugger available](https://github.com/TobiaszCudnik/asyncmachine-inspector)
 
