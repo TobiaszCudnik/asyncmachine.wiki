@@ -1,66 +1,6 @@
-# AsyncMachine - The Definitive Guide
+**...WORK IN PROGRESS...**
 
-# WORK IN PROGRESS...
-
-* [Introduction](#introduction)
-* [Basic topics](#basic-topics)
-  * [States](#states)
-    * [Everything is a state](#everything-is-a-state)
-    * [State definition](#state-definition)
-      * [What to consider "a state"](#what-to-consider--a-state-)
-      * [Asynchronous state](#asynchronous-state)
-      * [Exception as a state](#exception-as-a-state)
-      * [Mutating the state](#mutating-the-state)
-        * [Add](#add)
-        * [Set](#set)
-        * [Drop](#drop)
-    * [Machine definition](#machine-definition)
-    * [State clock](#state-clock)
-    * [Checking and waiting on a state](#checking-and-waiting-on-a-state)
-    * [Finite State Machine vs Multi State Machine](#finite-state-machine-vs-multi-state-machine)
-    * [Auto states](#auto-states)
-    * [Multi states](#multi-states)
-    * [Actions as states](#actions-as-states)
-  * [Transitions](#transitions)
-    * [Transition handlers](#transition-handlers)
-    * [Self transition handler](#self-transition-handler)
-      * [Definition](#definition)
-      * [Params passing](#params-passing)
-    * [Transition steps](#transition-steps)
-      * [Calculating target states](#calculating-target-states)
-      * [Negotiation handlers](#negotiation-handlers)
-      * [Final handlers](#final-handlers)
-    * [Abort functions](#abort-functions)
-    * [Exception during transition handlers](#exception-during-transition-handlers)
-  * [State relations](#state-relations)
-    * [`add` relation](#-add--relation)
-    * [`drop` relation](#-drop--relation)
-    * [`require` relation](#-require--relation)
-    * [`after` relation](#-after--relation)
-* [Advanced topics](#advanced-topics)
-  * [The target object](#the-target-object)
-  * [Pipes - connections between machines](#pipes---connections-between-machines)
-  * [Delayed mutations](#delayed-mutations)
-    * [Delayed `add` mutation](#delayed--add--mutation)
-    * [Delayed `set` mutation](#delayed--set--mutation)
-    * [Delayed `drop` mutation](#delayed--drop--mutation)
-    * [Relations resolution process](#relations-resolution-process)
-  * [Queues](#queues)
-    * [Machine locks](#machine-locks)
-    * [Queue locks](#queue-locks)
-    * [Queue-based race conditions](#queue-based-race-conditions)
-  * [Logging](#logging)
-  * [Consumer API overview](#consumer-api-overview)
-    * [Promises, callbacks and emitters](#promises--callbacks-and-emitters)
-    * [Object Oriented APIs](#oop-and-functional-apis)
-      * [Prototypal inheritance](#prototypal-inheritance)
-    * [TypeScript types generator](#typescript-types-generator)
-* [Debugging](#debugging)
-  * [Inspector](#inspector)
-* [Terminology](#terminology)
-* [Further reading](#further-reading)
-
-## Introduction
+# Introduction
 
 **AsyncMachine** is a modern state manager with intelligence built it.
 
@@ -77,7 +17,7 @@ The project borrows from the following concepts (warning - buzzwords ahead):
 * Event Stream Processor
 * Aspect Oriented Programming
 
-## Basic topics
+# Basic topics
 
 AsyncMachine is best to be described by simply listing its features. Most of them will probably sound familiar. Those are:
 
@@ -94,13 +34,13 @@ This guide includes many examples to make understanding of those concepts as eas
 import { machine } from "asyncmachine";
 ```
 
-### States
+## States
 
-#### Everything is a state
+### Everything is a state
 
 The basic idea of AsyncMachine is very simple - **everything is a state**. **State** represents certain abstraction in time. Classic example of a problem which can be easily solved using states is an elevator - it can be on each of the floors, it may be going down or up, it may have pushed buttons and it may also be stopped. Some of those states can happen simultaneously, others are mutually exclusive.
 
-#### State definition
+### State definition
 
 State definition is it's name and a JSON-like structure describing it's properties and relations (more about those later). Here's TypeScript interface:
 
@@ -115,22 +55,22 @@ interface IState {
 }
 ```
 
-##### What to consider "a state"
+### What to consider "a state"
 
 `// TODO`
 
 * Not all data is a state
 * meaningful states
 
-##### Asynchronous state
+### Asynchronous state
 
 Considering that everything is a state, representing asynchrony can be achieved by creating two separate states - **in progress** and **done**. For example, when downloading a file, it would be `Downloading` and `Downloaded`. Having every meaningful action and event encapsulated as a state allows us to precisely react on input events. In case of the previous example, we could've had another states called `ButtonPressed`, which triggers the download, but makes a different decision in case the state `Downloading` is currently active. Same goes for `Downloaded` which can behave differently if there has been another `Downloading` state since the download process began.
 
-##### Mutating the state
+### Mutating the state
 
 In AsyncMachine, **every state mutation is synchronous** and executed by a transition (but let's not worry about transitions just yet). This takes advantage of the event loop, which also is always synchronous during a single tick. Here are the most basic methods to alter the state of a machine:
 
-###### Add
+#### Add
 
 ```typescript
 add(states: string[] | string, ...params: any[]): boolean | null
@@ -138,7 +78,7 @@ add(states: string[] | string, ...params: any[]): boolean | null
 
 `add` is the most popular method, as it preserves the currently set states.
 
-###### Set
+#### Set
 
 ```typescript
 set(states: string[] | string, ...params: any[]): boolean | null
@@ -146,7 +86,7 @@ set(states: string[] | string, ...params: any[]): boolean | null
 
 `set` removes all currently active states and activates only the passed ones - could also be called `force`.
 
-###### Drop
+#### Drop
 
 ```typescript
 drop(states: string[] | string, ...params: any[]): boolean | null
@@ -162,7 +102,7 @@ Additionally, **mutations can't be nested** - one can happen only after the firs
 
 You can check prior to mutating if the machine is busy executing another transition by using the `duringTransition()` method.
 
-#### Machine definition
+### Machine definition
 
 The simplest way to define a state machine is to provide an object with state names assigned to a state definitions and use the `machine` factory, like so:
 
@@ -177,13 +117,13 @@ const example = machine(state);
 
 * TODO naming conventions
 
-#### State clock
+### State clock
 
 **Every state has a clock**, which increments every time state changes from being in-active to active. The purpose of the state clock is to distinguish different instances of the same state. Like in the example above about a button and a download process, the `Downloaded` state can check if the he has been originated by the current `Downloading` state. This prevents a common race condition in JavaScript called **double callback execution**.
 
 The API for the clock is as trivial - `clock(state: string): number`. In most cases the calls to the clock are done by higher order functions, but being aware of the concept is crucial to understanding of how AsyncMachine works.
 
-#### Checking the current state
+### Checking the current state
 
 Synchronous state checks are performed by the `is()` method. It serves both asserting a state and getting the current one. Consider the following example:
 
@@ -198,19 +138,19 @@ example.is("A", example.clock("A")); // -> true
 
 First three calls are pretty straightforward, while the last one can be harder to understand. What it does is it asserts that the given state is currently in that specific tick (of it's clock). Usually you'd store the clock beforehand and check it later in the execution (eg in a callback).
 
-#### Finite State Machine vs Multi State Machine
+### Finite State Machine vs Multi State Machine
 
 Pretty much everyone is more-or-less familiar with the idea of a Finite State Machine (FSM), either from college, books or the internet. It's one of the most basic and powerful tools in Computer Science. AsyncMachine isn't one of those. It can have many simultaneously active state and during a mutation triggers more than one transition (handler in this case). That makes it fall into the category of non-deterministic state machines and comparisons to FSM will not make it easier to understand the presented concepts.
 
-#### Auto states
+### Auto states
 
 Auto states are one of the most powerful concepts of AsyncMachine. Those are simply the **states which after every mutation will try to activate themselves**, considering their dependencies are met. In a more technical description - after every transition, there can be another transition consisting of auto states only. If at least one of them gets accepted - the machine mutates again. Mentioned transition is prepended to the queue, that means it happens immediately after each mutation instead of being queued like manual mutations.
 
-#### Multi states
+### Multi states
 
 Multi state describe a state which can be set many times. It always trigger "enter" and "state" [transition handlers](), plus the [clock]() is always incremented. It's useful for describing many instances of the same event (eg a network input) without having to define more than one transition handler. Additionally, the incremented clock allows you to manually synchronize callback results.
 
-#### Actions as states
+### Actions as states
 
 A state usually describes something more "persistent" then an action, eg `Click` is an action while `Downloaded` is a real state. Those are of course very common and still can be represented in AsyncMachine. All that's needed is a self `drop` at the end of the [state transition handler](). Code example:
 
@@ -223,11 +163,11 @@ example.Click_state = function() {
 
 In this way the state of a machine stays integral and you can reference the action using [state relations]().
 
-### Transitions
+## Transitions
 
 A transition is a [mutation]() of machine's active states to a different subset of possible states. Eg machine with states `['A', 'B', 'C']` can have state mutated from `['A']` to `['A', 'B']`. Each transition has several steps and (optionally) calls several [handlers](). Exception to this rule is the [self transition handler]() and the [multi states](), which trigger a [self transition handlers]() for a **mutation request to an already active state**.
 
-#### Transition handlers
+### Transition handlers
 
 Each state can define five [state handlers]() (`enter`, `exit`, `state`, `end` and `self`) and many [transitional handlers]() (eg `A_B`) used when transitioning **to** or **from** other states.
 
@@ -243,7 +183,7 @@ List of handlers during a transition between `['A'] -> ['B']`, in the order of e
 
 This list will be a little bit different for [multi states]() and [self transitions]().
 
-#### Self transition handler
+### Self transition handler
 
 Purpose of self transiton handlers is to be able to react to a [mutation]() which has the same state **before and after the mutation**.
 
@@ -254,7 +194,7 @@ List of handlers during a transition between `['A'] -> ['A', 'B']`, in the order
 * `A_self` - [final handler]() and a [self handler]()
 * `B_state` - [final handler]()
 
-##### Definition
+#### Definition
 
 Transition handlers can be defined in two ways:
 
@@ -291,7 +231,7 @@ example.on("A_enter", function() {
 // will print 'executed'
 ```
 
-##### Params passing
+#### Params passing
 
 When you pass params to one of the [mutation methods]() you can also provide additional parameters, besides the names of the [requested states](). Those parameters will be passed only to the [requested states]() and not to all the [target states](). Code example:
 
@@ -324,7 +264,7 @@ There's six steps to a transition:
 1.  [Final handlers]() - for each of the target states which do actual work (allocate and dispose resources, call APIs, etc).
 1.  Release the [machine lock]().
 
-##### Calculating target states
+#### Calculating target states
 
 [Requested states]() combined with [active states]() and the [relations]() between them result in [target states]() of a transition. This phase is **abortable** - if any of the [requested states]() gets rejected, the **transition is aborted**. The only exception to this rule are [auto states](), which can be accepted separately.
 
@@ -342,7 +282,7 @@ example.A_state = function() {
 example.add("A");
 ```
 
-##### Negotiation handlers
+#### Negotiation handlers
 
 Negotiation handlers (`enter` and `exit`) get called as the third [transition step]() and allow every state participating in the transition (wheter it is a [requested](), [target](), one to be dropped or a [piped one]()) to abort the current transition by returning `false`. Negotiation handlers shouldn't be `async`, as the return will be ignored.
 
@@ -359,7 +299,7 @@ example.A_enter = function() {
 example.add("A");
 ```
 
-##### Final handlers
+#### Final handlers
 
 Final handlers (`state` and `end`) get called as the fifth [transition step](). Their purpose is to allocate and dispose resources, call APIs, and perform other actions with side effects. They can laverage [abort functions]() to achieve cancellation.
 
@@ -376,7 +316,7 @@ example.A_enter = function() {
 example.add("A");
 ```
 
-#### Abort functions
+### Abort functions
 
 Because of the way the event loop works theres only two ways to cancel a function / method:
 
@@ -416,7 +356,7 @@ setTimout(function() {
 
 `// TODO example of nested abort functions`
 
-#### Exception during transition handlers
+### Exception during transition handlers
 
 Exception thrown in one of the [negotiation handlers]():
 
@@ -449,7 +389,7 @@ TODO examples
 * exception during a delayed mutation
 * exception during an exception handler
 
-### State relations
+## State relations
 
 There's several types of possible relations between states. Their meaning is very simple, but the mechanism behind resolving final states of a mutation is quite complex. Let's look again at the [state definition]():
 
@@ -467,7 +407,7 @@ interface IState {
 }
 ```
 
-#### `add` relation
+### `add` relation
 
 The `add` relation tries to activate the listed states along with itself. Their activation is optional, meaning if any of those won't get accepted, the transition will still go through.
 
@@ -480,7 +420,7 @@ example.add(["A"]); // -> true
 example.is(); // -> ['A', 'B']
 ```
 
-#### `drop` relation
+### `drop` relation
 
 The `drop` relation prevents from activating or de-activates the listed states. If some of the [requested states]() `drop` other [requested states]() or some of the [active states]() `drop` some of the [requested states](), the [transition]() will be [rejected]().
 
@@ -519,7 +459,7 @@ example.add("A"); // -> false
 example.is(); // -> ['B']
 ```
 
-#### `require` relation
+### `require` relation
 
 The `require` relation describes the states required for this one to be activated.
 
@@ -546,7 +486,7 @@ example.add(["B"]); // -> false
 example.is(); // -> []
 ```
 
-#### `after` relation
+### `after` relation
 
 The `after` relation decides about the order of the [transition handlers](). Handlers from the defined state will be executed **after** the handlers from the listed states.
 
@@ -564,15 +504,15 @@ example.B_state = function() {
 example.add(["A", "B"]); // prints 'B', then 'A'
 ```
 
-## Advanced topics
+# Advanced topics
 
 Now once you have the basic understanding of the way AsyncMachine works we can dive deeper into more advanced subjects. Those are mostly extensions of the things already discussed.
 
-##### Exception as a state
+## Exception as a state
 
 `TODO`
 
-### The target object
+## The target object
 
 Defining methods on every new instance (like in all of the examples here) is usually not the best idea, but worry not, theres better ways. One of then is the **target object** and others are discussed in the [Object Oriented APIs section]().
 
@@ -594,7 +534,7 @@ example.add('A') // prints 'A_state'
 
 In the example above the `A_state` method is defined on the Target's prototype and thus doesn't get duplicated with every instance. Calling super methods also works well with this solution, although you have to keep in mind that the default `Exception_state` handler is defined on the machine's prototype. Refer to the [exception handling section]() for more details.
 
-### Waiting for states sets
+## Waiting for states sets
 
 While waiting for one specific state is easy by using the [event emitter API](), waiting for a set of active states isn't trivial. That's one AsyncMachine provides two async methods making it fairly easy:
 
@@ -619,7 +559,7 @@ example.add("B"); // prints 'ok'
 example.is(); // -> ['A', 'B']
 ```
 
-### Pipes - connections between machines
+## Pipes - connections between machines
 
 Modeling complex systems using one machine only is practically impossible. Just like relations, pipes between machines are supported on the engine level. You can achieve similar functionality by defining [event emitter handlers]() using [delayed mutations](), but the built in solution provides some additional features.
 
@@ -683,7 +623,7 @@ m2.is() // -> ['Z']
 Example of piping on the source's machine queue:
 `// TODO example`
 
-### Queue and machine locks
+## Queue and machine locks
 
 Once you have more than one machine and let them talk to each other you can hit a new problem - the order of transitions across the them. Lets consider the following example:
 
@@ -692,15 +632,15 @@ Once you have more than one machine and let them talk to each other you can hit 
 1. machine 2 starts a transition
 1. machine 2 tries to mutate machine 1
 
-What happens now is that machine 1 can't take make a synchronous mutation, because it's **machine lock** is active. Instead the mutation gets **queued into it's local queue** and will be executed once the transition from the first step finishes.
+What happens now is that machine 1 can't take make a synchronous mutation, because it's **machine lock** is active. Instead the mutation gets **queued into it's local queue** and will be executed once the transition from the first step and possibly other queued ones finish.
 
-#### Queue locks
+### Queue locks
 
 #### Queue-based race condition
 
-### Delayed mutations
+## Delayed mutations
 
-#### Delayed `add` mutation
+### Delayed `add` mutation
 
 ```typescript
 addByListener(...
@@ -708,11 +648,11 @@ addByCallback(...
 addNext(...
 ```
 
-#### Delayed `set` mutation
+### Delayed `set` mutation
 
-#### Delayed `drop` mutation
+### Delayed `drop` mutation
 
-#### Relations resolution process
+### Relations resolution process
 
 * double drop
 * cross blocking
@@ -720,34 +660,34 @@ addNext(...
 
 * state piping between machines
 
-### Mutations on external queues
+## Mutations on external queues
 
-### Logging
+## Logging
 
 * expressive logging system
 
-### Consumer API overview
+## Consumer API overview
 
-#### Promises, callbacks and emitters
+### Promises, callbacks and emitters
 
-#### Object Oriented APIs
+### Object Oriented APIs
 
-##### Prototypal inheritance
+#### Prototypal inheritance
 
-#### TypeScript types generator
+### TypeScript types generator
 
-## Debugging
+# Debugging
 
 ```typescript
 example.logLevel(1);
 example.statesToString(true);
 ```
 
-### Inspector
+## Inspector
 
 * [inspector / debugger available](https://github.com/TobiaszCudnik/asyncmachine-inspector)
 
-## Terminology
+# Terminology
 
 * State
 * Active state
@@ -762,4 +702,4 @@ example.statesToString(true);
 * Final Handlers
 * Explicit states
 
-## Further reading
+# Further reading
