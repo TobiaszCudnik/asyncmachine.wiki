@@ -52,7 +52,7 @@ interface IState {
   drop?: string[];
   require?: string[];
   after?: string[];
-  
+
   // properties
   auto?: boolean;
   multi?: boolean;
@@ -122,7 +122,6 @@ example.add("A");
 example.set("B");
 example.is(); // -> ['B']
 ```
-
 
 Additionally, **mutations aren't nested** - one can happen only after the first one finishes. The trick is a **tri-state logic** - after you try to mutate the state of a machine, you can get the following returns:
 
@@ -254,9 +253,9 @@ Example:
 
 ```typescript
 const example = machine(["A"]);
-example.add(['A'])
+example.add(["A"]);
 example.on("A_enter", function() {
-  console.log('executed')
+  console.log("executed");
 });
 // will print 'executed'
 ```
@@ -555,15 +554,15 @@ The `setTarget()` method simply redirects the [transition handler]() calls to an
 Example:
 
 ```typescript
-const example = machine(['A']);
+const example = machine(["A"]);
 class Target {
   A_state() {
-    console.log('A_state')
+    console.log("A_state");
   }
 }
-const target = new Target()
-example.setTarget(target)
-example.add('A') // prints 'A_state'
+const target = new Target();
+example.setTarget(target);
+example.add("A"); // prints 'A_state'
 ```
 
 In the example above the `A_state` method is defined on the Target's prototype and thus doesn't get duplicated with every instance. Calling super methods also works well with this solution, although you have to keep in mind that the default `Exception_state` handler is defined on the machine's prototype. Refer to the [exception handling section]() for more details.
@@ -575,7 +574,7 @@ While waiting for one specific state is easy by using the [event emitter API](),
 * `when(states: string[]): Promise<void>`
 * `whenNot(states: string[]): Promise<void>`
 
-`when` returns when all of the given states are set, while `whenNot` works the opposite - returns when all of the given state's aren't set. Remember that it's an `async` function, and waiting for it is equivalent of event emitter's `once` method, not `on` - that means the code after `await` will be executed only once. 
+`when` returns when all of the given states are set, while `whenNot` works the opposite - returns when all of the given state's aren't set. Remember that it's an `async` function, and waiting for it is equivalent of event emitter's `once` method, not `on` - that means the code after `await` will be executed only once.
 
 Example:
 
@@ -585,8 +584,8 @@ const example = machine({
   B: {}
 });
 async function waitTest() {
-  await example.when(['A', 'B'])
-  console.log('ok')
+  await example.when(["A", "B"]);
+  console.log("ok");
 }
 example.add("A");
 example.add("B"); // prints 'ok'
@@ -601,28 +600,22 @@ Modeling complex systems using one machine only is practically impossible. Just 
 
 Piping API looks like following:
 
-* `pipeRemove(
-    state: string,
-    machine: AsyncMachine,
-    target_state?: string,
-    flags?: PipeFlags)`
+* `pipeRemove( state: string, machine: AsyncMachine, target_state?: string, flags?: PipeFlags)`
 * `pipeAll(machine: AsyncMachine, flags?: PipeFlags)`
-* `pipe(
-    states?: (TStates | BaseStates) | (TStates | BaseStates)[],
-    machine?: AsyncMachine,
-    flags?: PipeFlags)`
+* `pipe( states?: (TStates | BaseStates) | (TStates | BaseStates)[], machine?: AsyncMachine, flags?: PipeFlags)`
 
 Example:
 
 ```typescript
-const m1 = machine(['A'])
-const m2 = machine(['A'])
-m1.pipe('A', m2)
-m1.add('A')
-m2.is() // -> ['A']
+const m1 = machine(["A"]);
+const m2 = machine(["A"]);
+m1.pipe("A", m2);
+m1.add("A");
+m2.is(); // -> ['A']
 ```
 
 The default piping behavior acts as follows:
+
 * piped state in the target machine reflects the same state in the source machine
 * the mutation is not negotiable - this means the target machine can reject the state while the source machine still accepts it
 * mutation is scheduled on the target machine queue (more on that in the [queues section])
@@ -645,13 +638,14 @@ Example of piping with a different name and negotiation:
 `// TODO example`
 
 Example of inverted piping with a different:
+
 ```typescript
-import { PipeFlags } from 'asyncmachine'
-const m1 = machine(['A'])
-const m2 = machine(['Z'])
-m1.add('A')
-m1.pipe('A', m2, 'Z', PipeFlags.INVERT)
-m2.is() // -> ['Z']
+import { PipeFlags } from "asyncmachine";
+const m1 = machine(["A"]);
+const m2 = machine(["Z"]);
+m1.add("A");
+m1.pipe("A", m2, "Z", PipeFlags.INVERT);
+m2.is(); // -> ['Z']
 ```
 
 Example of piping on the source's machine queue:
@@ -661,34 +655,39 @@ Example of piping on the source's machine queue:
 
 Once you have more than one machine and let them talk to each other you can hit a new problem - the order of transitions across the them. Lets consider the following example:
 
-1. machine 1 is during a transition
-1. machine 1 tries to mutate machine 2
-1. machine 2 starts a transition
-1. machine 2 tries to mutate machine 1
+1.  machine 1 is during a transition
+1.  machine 1 tries to mutate machine 2
+1.  machine 2 starts a transition
+1.  machine 2 tries to mutate machine 1
 
 What happens now is that machine 1 can't take make a synchronous mutation, because it's **machine lock** is active. Instead the mutation gets **queued into it's local queue** and will be executed once the transition from the first step (and possibly other queued ones) finish, after which the mutation from the point four will be executed. When you try to mutate a locked machine, the mutation method will return `null`. You can check if a machine is currently locked using the `example.duringTransition()` method.
 
 Example / [live demo](https://stackblitz.com/edit/asyncmachine-queues?file=index.ts)
+
 ```typescript
-const m1 = machine(['A', 'B']).id('m1')
-const m2 = machine(['Z', 'Y']).id('m2')
+const m1 = machine(["A", "B"]).id("m1");
+const m2 = machine(["Z", "Y"]).id("m2");
 m1.A_state = function() {
-  m2.add('Z')
-}
+  m2.add("Z");
+};
 m2.Z_state = function() {
-  m1.add('A')
-}
-m1.add('A')
+  m1.add("B");
+};
+m1.add("A");
 ```
+
 Log:
+
 ```
-[add] A  
-[states] +A  
+[add] A
+[states] +A
 [transition] A_state
-[add] Z  
-[states] +Z  
+[add] Z
+[states] +Z
 [transition] Z_state
-[queue:add] A
+[queue:add] B
+[add] B
+[states] +B
 ```
 
 ### External queues and queue locks
@@ -698,49 +697,98 @@ Besides machine locks, there're also queue locks. The purpose of those come from
 Example:
 
 ```typescript
-const m1 = machine(['A'])
-const m2 = machine(['Z'])
+const m1 = machine(["A"]);
+const m2 = machine(["Z"]);
 // activate 'A' in m1 using the m2's queue
-m2.add(m1, 'A')
-m1.is() // -> ['A']
+m2.add(m1, "A");
+m1.is(); // -> ['A']
 ```
 
 ### Queue-based race condition
 
 Even though AsyncMachine prevents race conditions by using queues, you can still lock it in the following scenario:
 
-1. machine 1 is during a transition
-1. machine 2 tries to mutate machine 1 using it's own queue
-1. mutation from machine 2 get's cancelled
+1.  machine 1 is during a transition
+1.  machine 2 tries to mutate machine 1 using it's own queue
+1.  mutation from machine 2 get's cancelled
 
 Example / [live demo](https://stackblitz.com/edit/asyncmachine-queues-race-condition?file=index.ts)
 
 ```typescript
 // define transitions
-const m1 = machine(['A', 'B']).id('m1')
-const m2 = machine(['Z', 'Y']).id('m2')
+const m1 = machine(["A", "B"]).id("m1");
+const m2 = machine(["Z", "Y"]).id("m2");
 m1.A_state = function() {
-  m2.add(m1, 'B')
-}
+  m2.add(m1, "B");
+};
 // make changes
-m1.add('A')
+m1.add("A");
 ```
 
 This type of race condition should be fixed in the further version of AsyncMachine.
 
 ## Delayed mutations
 
-### Delayed `add` mutation
+All the mutations we talked about so far are **immediate**, which means they'll happen right away and return the result. In many cases you'd like to perform a mutation in:
+
+* listeners
+  ```typescript
+  const example = machine(["Clicked"]);
+  example.Clicked_state = function(event) {
+    console.log("clicked");
+  };
+  document.addEventListener("click", example.addByListener("Clicked"));
+  document.dispatchEvent(new Event("click"));
+  // prints 'clicked'
+  ```
+* callbacks (the error param is handled automatically)
+  ```typescript
+  import * as fs from "fs";
+  const example = machine(["FileRead"]);
+  example.FileRead_state = function(data) {
+    console.log("content", data);
+  };
+  fs.readFile("foo", example.addByCallback("FileRead"));
+  // prints 'content', ...
+  ```
+* next tick
+  ```typescript
+  const example = machine(["A"]);
+  example.A_state = function() {
+    console.log("A");
+  };
+  console.log("before");
+  // equals to setTimeout(example.addByListener('A'), 0)
+  example.addNext("A");
+  console.log("after");
+  // prints 'before', 'after', 'A'
+  ```
+
+In case of listeners and callbacks, the params passed to them are appended to the transition handler's params. The **node-style callbacks** have the error param removed and passed automatically to the `Exception` state. Every type of mutation provides helper methods for those use cases, while still being compatible with [external queues]() (which overloads the first param).
+
+**Delayed `add` mutation methods**
 
 ```typescript
-addByListener(...
-addByCallback(...
-addNext(...
+addByListener(states: string[] | string, ...params: any[]): (...params: any[]) => void;
+addByCallback(states: string[] | string, ...params: any[]): (err?: any, ...params: any[]) => void;
+addNext(states: string[] | string, ...params: any[]): number;
 ```
 
-### Delayed `set` mutation
+**Delayed `drop` mutation methods**
 
-### Delayed `drop` mutation
+```typescript
+dropByListener(states: string[] | string, ...params: any[]): (...params: any[]) => void;
+dropByCallback(states: string[] | string, ...params: any[]): (err?: any, ...params: any[]) => void;
+dropNext(states: string[] | string, ...params: any[]): number;
+```
+
+**Delayed `set` mutation methods**
+
+```typescript
+setByListener(states: string[] | string, ...params: any[]): (...params: any[]) => void;
+setByCallback(states: string[] | string, ...params: any[]): (err?: any, ...params: any[]) => void;
+setNext(states: string[] | string, ...params: any[]): number;
+```
 
 ### Relations resolution process
 
@@ -749,8 +797,6 @@ addNext(...
 * implied and blocked by a dropped one
 
 * state piping between machines
-
-## Mutations on external queues
 
 ## Logging
 
