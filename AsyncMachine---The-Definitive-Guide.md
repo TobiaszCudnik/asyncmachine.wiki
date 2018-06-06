@@ -22,12 +22,11 @@ The project borrows from the following concepts (warning - buzzwords ahead):
 AsyncMachine is best to be described by simply listing its features. Most of them will probably sound familiar. Those are:
 
 * states
-* relations
 * transitions
+* relations
 * clocks
-* piping
+* pipes
 * queues
-* logging
 
 This guide includes many examples to make understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples makes use of the [machine factory](), which imports have been skipped for readability purposes. Assume that every example starts with:
 
@@ -145,6 +144,16 @@ const example = machine(state);
 ```
 
 State names have predefined **naming convention** which is `CamelCase`. Thanks to that they are easily distinguishable from a [handler's suffix](), which follows the states name in `snake_case`. They also can't start with a number.
+
+An important thing when defining a machine is to give it's an ID. This is optional as a random ID is always assigned, but helps reading the log and inspecting the state graph.
+
+Example:
+
+```typescript
+const example = machine(["A"]);
+// the id() methos is chainable
+example.id("example");
+```
 
 ### State clock
 
@@ -287,7 +296,7 @@ example.add("A", "param");
 There's six steps to a transition:
 
 1.  Lock checks - this includes the [queue lock]() and the [machine lock](). See the [queues section]() for more info.
-1.  [Calculating the target states]() - active states of the machine after the transition is over.
+1.  [Relations resolution]() - computing the active states for the machine after the transition is over.
 1.  [Negotiation handlers]() - for each of the states which are about to be activated or de-activated. Every of which can say **NO** in which case the transition is cancelled.
 1.  Set the [target states]() as [active]()
 1.  [Final handlers]() - for each of the target states which do actual work (allocate and dispose resources, call APIs, etc).
@@ -327,6 +336,8 @@ example.A_enter = function() {
 };
 example.add("A");
 ```
+
+`// TODO cancellation by a negotiation handler is different than cancellation by relation resolution`
 
 ### Final handlers
 
@@ -725,7 +736,7 @@ m1.A_state = function() {
 m1.add("A");
 ```
 
-This type of race condition should be fixed in the further version of AsyncMachine.
+This type of race condition should be fixed in the next version of AsyncMachine.
 
 ## Delayed mutations
 
@@ -769,38 +780,192 @@ In case of listeners and callbacks, the params passed to them are appended to th
 **Delayed `add` mutation methods**
 
 ```typescript
-addByListener(states: string[] | string, ...params: any[]): (...params: any[]) => void;
-addByCallback(states: string[] | string, ...params: any[]): (err?: any, ...params: any[]) => void;
-addNext(states: string[] | string, ...params: any[]): number;
+addByListener(
+  states: string[] | string,
+  ...params: any[]
+): (...params: any[]) => void;
+addByCallback(
+  states: string[] | string,
+  ...params: any[]
+): (err?: any, ...params: any[]) => void;
+addNext(
+  states: string[] | string,
+  ...params: any[]
+): number;
 ```
 
 **Delayed `drop` mutation methods**
 
 ```typescript
-dropByListener(states: string[] | string, ...params: any[]): (...params: any[]) => void;
-dropByCallback(states: string[] | string, ...params: any[]): (err?: any, ...params: any[]) => void;
-dropNext(states: string[] | string, ...params: any[]): number;
+dropByListener(
+  states: string[] | string,
+  ...params: any[]
+): (...params: any[]) => void;
+dropByCallback(
+  states: string[] | string,
+  ...params: any[]
+): (err?: any, ...params: any[]) => void;
+dropNext(
+  states: string[] | string,
+  ...params: any[]
+): number;
 ```
 
 **Delayed `set` mutation methods**
 
 ```typescript
-setByListener(states: string[] | string, ...params: any[]): (...params: any[]) => void;
-setByCallback(states: string[] | string, ...params: any[]): (err?: any, ...params: any[]) => void;
-setNext(states: string[] | string, ...params: any[]): number;
+setByListener(
+  states: string[] | string,
+  ...params: any[]
+): (...params: any[]) => void;
+setByCallback(
+  states: string[] | string,
+  ...params: any[]
+): (err?: any, ...params: any[]) => void;
+setNext(
+  states: string[] | string,
+  ...params: any[]
+): number;
 ```
 
 ### Relations resolution process
 
-* double drop
-* cross blocking
-* implied and blocked by a dropped one
+During relations resolution the engine makes decision which states will become the [target states of a transition]().
 
-* state piping between machines
+Some common patterns and those to consider:
+
+**Cross blocking**
+
+When two states are mutually exclusive (eg they represent **an async action and the done state**), they set the `drop` relation against each other:
+
+```typescript
+const example = machine({
+  A: { drop: ["B"] },
+  B: { drop: ["A"] }
+});
+example.add("A");
+example.add("B");
+example.is(); // -> 'B'
+example.add("A");
+example.is(); // -> 'A'
+```
+
+**Implied and blocked by a dropped one**
+
+Lets assume the following situation - two states drop each other and one of them has an `add` relation with a third state, although the other one blocks the third state. In that case the `add` state will still be activated along with the one who's adding it, BUT the lookup will be limited only to adjacent (directly related) states.
+
+Example using `Wet`, `Dry` and `Water` ([live version](https://stackblitz.com/edit/asyncmachine-example))
+
+```typescript
+const example = machine({
+  Wet: { require: ["Water"] },
+  Dry: { drop: ["Wet"] },
+  Water: { add: ["Wet"], drop: ["Dry"] }
+});
+example.add("A");
+example.add("B");
+example.is(); // -> 'B'
+example.add("A");
+example.is(); // -> 'A'
+```
+
+Log:
+
+```
+[add] Dry  
+[states] +Dry  
+[add] Water  
+[drop] Dry by Water  
+[add:implied] Wet  
+[states] +Wet  +Water  -Dry  
+```
+
+In the next version of AsyncMachine this behavior should be extended to a deeper lookup.
 
 ## Logging
 
-* expressive logging system
+The simplest way to inspect whats happening when changing the state of a machine is to turn on it's logging. Log entries include the order of events, called handlers, rejected transitions source of target, but not requested states and pretty much everything else. You can also push your own messages to assert the proper time of events.
+
+There's three level of logging:
+
+1.  Elementary state changes and important messages
+1.  Detailed relation resolution, called handlers, queued and rejected mutations
+1.  Verbose message like postponed mutations, pipe bindings, auto states
+
+**Log level 1**
+
+```typescript
+const example = machine({
+  A: {},
+  B: { auto: true }
+});
+// logLevel() method is chainable
+example.logLevel(1).id("example");
+// register a handler for state A
+example.A_state = function() {};
+// register a rejecting handler for B's negotiation handler
+example.B_enter = function() {
+  return false;
+};
+example.add("A");
+/*
+Prints:
+[example] [states] +A
+*/
+```
+
+**Log level 2**
+
+```typescript
+const example = machine({
+  A: {},
+  B: { auto: true }
+});
+// logLevel() method is chainable
+example.logLevel(2).id("example");
+// register a handler for state A
+example.A_state = function() {};
+// register a rejecting handler for B's negotiation handler
+example.B_enter = function() {
+  return false;
+};
+example.add("A");
+/*
+Prints:
+[example] [add] A
+[example] [states] +A
+[example] [transition] A_state
+[example] [transition] B_enter
+[example] [cancelled] B, A by the method B_enter
+*/
+```
+
+**Log level 3**
+
+```typescript
+const example = machine({
+  A: {},
+  B: { auto: true }
+});
+// logLevel() method is chainable
+example.logLevel(3).id("example");
+// register a handler for state A
+example.A_state = function() {};
+// register a rejecting handler for B's negotiation handler
+example.B_enter = function() {
+  return false;
+};
+example.add("A");
+/*
+Prints:
+[example] [add] A
+[example] [states] +A
+[example] [transition] A_state
+[example] [add:auto] state B
+[example] [transition] B_enter
+[example] [cancelled] B, A by the method B_enter
+*/
+```
 
 ## Consumer API overview
 
