@@ -43,6 +43,12 @@ This guide includes many examples to make understanding of those concepts as eas
 import { machine } from "asyncmachine";
 ```
 
+They also assume you have the npm module installed:
+
+```
+npm install asyncmachine
+```
+
 ## States
 
 ### Everything is a state
@@ -471,6 +477,10 @@ example.is(); // -> ['Exception']
 * exception during a negotiation handler
 * exception during a final handler
 * exception during a delayed mutation
+
+### Custom exception handler
+
+* example
 * exception during an exception handler
 
 ## State relations
@@ -1043,7 +1053,7 @@ AsyncMachine tries to support all the possible API patterns present in JavaScrip
 
 **Promises**
 
-Promises are present in [final transition handlers]() (in form of `async` methods) and indirectly in every [delay mutation method](), which after calling it exposes a corresponding `Promise` object as `example.last_promise` attribute.
+Promises are present in [final transition handlers]() (in form of `async` methods) and indirectly in every [delay mutation method](), which after getting called exposes a corresponding `Promise` object as the `instance.last_promise` attribute.
 
 Example:
 
@@ -1051,7 +1061,10 @@ Example:
 import * as fs from "fs";
 const example = machine(["FileRead"]);
 fs.readFile("foo", example.addByCallback("FileRead"));
-example.last_promise; // -> Promise {...}
+example.last_promise.then(data => {
+  console.log("content", data);
+});
+// prints 'content', ...
 ```
 
 **Callbacks (node-style)**
@@ -1093,9 +1106,102 @@ example.add("B"); // prints '["A"]'
 
 ### Object Oriented APIs
 
-### Prototypal inheritance
+All of the examples here use the `machine` factory, as it's the shortest way to compose a working machine. This factory is just a facade to the main `AsyncMachine` class ([API docs](https://tobiaszcudnik.github.io/asyncmachine/classes/asyncmachine.html)) which you can easily subclass.
+
+While using the OOP interface you have to do the state registration manually. More than that, when using TypeScript, you have to register them for every subclass because of the way attributes get initialized after the TS -> JS transpilation.
+
+If all of the defined properties are states, then you can you the `registerAll()` method, but if you mix it with other data, you have to manually specify state names.
+
+Example:
+
+```typescript
+import AsyncMachine from "asyncmachine";
+class Machine extends AsyncMachine {
+  A: {};
+  B: {};
+
+  constructor() {
+    super();
+    this.states_all; // -> []
+
+    this.registerAll();
+    // ...or...
+    this.register("A", "B");
+
+    this.states_all; // -> ['A', 'B']
+    this.add("A"); // -> true
+    this.is(); // -> ['A']
+  }
+}
+```
+
+### Prototypal Inheritance
+
+Defining listeners on every instance is wasteful and defining classes can be to expresive for some, that's why AsyncMachine provides **prototypal inheritance** API. This way of inheritance can not only simulate classic OOP class model, but also dynamically assign prototypes to objects. The latter solution will be used here, but first let's illustrate a simple example using plain JS:
+
+```typescript
+const a = { x: 1, y: 1 };
+const b = Object.create(a);
+b.x = 2
+console.log(b.x, b.y) // prints '1 2'
+console.log(a.x, a.y) // prints '1 1'
+```
+
+What happened above, is that the variable `b` inherited all the properties from variable `a`, but every new assignment made on `b` won't propagate to `a`. That's exactly the way **prototypal children** work in AsyncMachine. Consider the following example:
+
+```typescript
+const parent = machine(["A", "B"]);
+parent.B_enter = function() {
+  console.log('foo')
+};
+parent.add('A') // -> true
+const child = parent.createChild()
+child.is() // -> []
+child.add('A') // -> true
+child.add('B') // prints 'foo'
+child.is() // -> ['A', 'B']
+parent.is() // -> ['A']
+```
+
+Prototypal children inherit:
+- transition handlers
+- registered states
+- class methods
+- log handlers
+
+The following get reset:
+- active states
+- state clocks
+- queue
+- machine lock
+- queue lock
+- event listeners
+- pipes
 
 ### TypeScript types generator
+
+AsyncMachine is written in TypeScript as aims to provide full auto-completion while developing your own machines. This includes the states you define and the whole event emitter interface (including transition handler events). There's a dedicated tool for this called `am-types` which ships with the npm module.
+
+```bash
+$ am-types --help
+
+  Usage: am-types <filename> [options]
+
+
+  Options:
+
+    -o, --output [output]  save the result to a file, default `./<filename>-types.ts`
+    -e, --export <name>    use the following export
+    -V, --version          output the version number
+    -h, --help             output usage information
+
+  Examples:
+
+    $ am-types file.js
+    $ am-types file.json
+    $ am-types file.js -s
+    $ am-types file.js -s -e my_state
+```
 
 # Debugging
 
