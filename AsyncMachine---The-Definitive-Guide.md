@@ -32,6 +32,7 @@ Components:
 
 Features:
 
+* synchronous mutations
 * negotiation
 * cancellation
 * exception handling
@@ -85,7 +86,9 @@ In AsyncMachine, **every state mutation is synchronous** and executed by a trans
 **Add** is the most popular method, as it preserves the currently active states.
 
 ```typescript
-add(states: string[] | string, ...params: any[]): boolean | null
+class AM {
+  add(states: string[] | string, ...params: any[]): boolean | null;
+}
 ```
 
 Example:
@@ -101,7 +104,9 @@ example.is(); // -> ['A']
 **Drop** de-activates only specified states.
 
 ```typescript
-drop(states: string[] | string, ...params: any[]): boolean | null
+class AM {
+  drop(states: string[] | string, ...params: any[]): boolean | null;
+}
 ```
 
 Example:
@@ -118,7 +123,9 @@ example.is(); // -> ['B']
 **Set** removes all currently active states and activates only the passed ones - could also be called `force`.
 
 ```typescript
-set(states: string[] | string, ...params: any[]): boolean | null
+class AM {
+  set(states: string[] | string, ...params: any[]): boolean | null;
+}
 ```
 
 Example:
@@ -376,7 +383,9 @@ AsyncMachine makes the **control-flow based** cancellation fairly easy to use by
 Signature:
 
 ```typescript
-getAbort(states: string[], abort?: () => boolean): () => boolean
+class AM {
+  getAbort(states: string[], abort?: () => boolean): () => boolean;
+}
 ```
 
 Example:
@@ -404,14 +413,15 @@ setTimout(function() {
 
 `// TODO example of nested abort functions`
 
-## Exception as a state
+## Exception As A State
 
 Considering that everything (meaningful) is a state, so should be the fact that an exception was thrown. Every machine has a predefined exception handler, which is the only predefined state.
 
 Signature of the `Exception_state` handler:
 
 ```typescript
-Exception_state(
+class AM {
+  Exception_state(
     err: Error | TransitionException,
     // eg ['A', 'B']
     target_states: string[],
@@ -421,7 +431,8 @@ Exception_state(
     exception_src_handler: string,
     // eg ['B']
     async_target_states?: string[]
-  )
+  );
+}
 ```
 
 ### Exception During Transition Handlers
@@ -641,6 +652,8 @@ Refer to the [Exception During Transition Handlers section]() for more details a
 
 ### Aborting By A Pipe
 
+`// TODO`
+
 ## The target object
 
 Defining methods on every new instance (like in all of the examples here) is usually not the best idea, but worry not, theres better ways. One of then is the **target object** and others are discussed in the [Object Oriented APIs section]().
@@ -827,7 +840,7 @@ This type of race condition should be fixed in the next version of AsyncMachine.
 
 All the mutations we talked about so far are **immediate**, which means they'll happen right away and return the result. In many cases you'd like to perform a mutation in:
 
-* listeners
+* Listeners
   ```typescript
   const example = machine(["Clicked"]);
   example.Clicked_state = function(event) {
@@ -837,17 +850,18 @@ All the mutations we talked about so far are **immediate**, which means they'll 
   document.dispatchEvent(new Event("click"));
   // prints 'clicked'
   ```
-* callbacks (the error param is handled automatically)
+* Callbacks (the error param is handled automatically)
   ```typescript
   import * as fs from "fs";
   const example = machine(["FileRead"]);
+  // notice the lack of the `err` param
   example.FileRead_state = function(data) {
     console.log("content", data);
   };
   fs.readFile("foo", example.addByCallback("FileRead"));
   // prints 'content', ...
   ```
-* next tick
+* The next tick
   ```typescript
   const example = machine(["A"]);
   example.A_state = function() {
@@ -865,52 +879,49 @@ In case of listeners and callbacks, the params passed to them are appended to th
 **Delayed `add` mutation methods**
 
 ```typescript
-addByListener(
-  states: string[] | string,
-  ...params: any[]
-): (...params: any[]) => void;
-addByCallback(
-  states: string[] | string,
-  ...params: any[]
-): (err?: any, ...params: any[]) => void;
-addNext(
-  states: string[] | string,
-  ...params: any[]
-): number;
+class AM {
+  addByListener(
+    states: string[] | string,
+    ...params: any[]
+  ): (...params: any[]) => void;
+  addByCallback(
+    states: string[] | string,
+    ...params: any[]
+  ): (err?: any, ...params: any[]) => void;
+  addNext(states: string[] | string, ...params: any[]): number;
+}
 ```
 
 **Delayed `drop` mutation methods**
 
 ```typescript
-dropByListener(
-  states: string[] | string,
-  ...params: any[]
-): (...params: any[]) => void;
-dropByCallback(
-  states: string[] | string,
-  ...params: any[]
-): (err?: any, ...params: any[]) => void;
-dropNext(
-  states: string[] | string,
-  ...params: any[]
-): number;
+class AM {
+  dropByListener(
+    states: string[] | string,
+    ...params: any[]
+  ): (...params: any[]) => void;
+  dropByCallback(
+    states: string[] | string,
+    ...params: any[]
+  ): (err?: any, ...params: any[]) => void;
+  dropNext(states: string[] | string, ...params: any[]): number;
+}
 ```
 
 **Delayed `set` mutation methods**
 
 ```typescript
-setByListener(
-  states: string[] | string,
-  ...params: any[]
-): (...params: any[]) => void;
-setByCallback(
-  states: string[] | string,
-  ...params: any[]
-): (err?: any, ...params: any[]) => void;
-setNext(
-  states: string[] | string,
-  ...params: any[]
-): number;
+class AM {
+  setByListener(
+    states: string[] | string,
+    ...params: any[]
+  ): (...params: any[]) => void;
+  setByCallback(
+    states: string[] | string,
+    ...params: any[]
+  ): (err?: any, ...params: any[]) => void;
+  setNext(states: string[] | string, ...params: any[]): number;
+}
 ```
 
 ## Relation Resolution Process
@@ -1028,6 +1039,58 @@ Log level 3
 
 ### Promises, callbacks and emitters
 
+AsyncMachine tries to support all the possible API patterns present in JavaScript like Promises, node callback, event emitter listeners. Below a list of where each of those is present:
+
+**Promises**
+
+Promises are present in [final transition handlers]() (in form of `async` methods) and indirectly in every [delay mutation method](), which after calling it exposes a corresponding `Promise` object as `example.last_promise` attribute.
+
+Example:
+
+```typescript
+import * as fs from "fs";
+const example = machine(["FileRead"]);
+fs.readFile("foo", example.addByCallback("FileRead"));
+example.last_promise; // -> Promise {...}
+```
+
+**Callbacks (node-style)**
+
+Difference between node-style callbacks and event emitter listeners is **the way they handle errors**. Common callback looks like `function(err, data) { /* ... */ }` and the whole node's standard library uses this pattern. AsyncMachine supports it too and **automatically handles the error param**, passing it as an exception mutation (in case of an error).
+
+```typescript
+import * as fs from "fs";
+const example = machine(["FileRead"]);
+// notice the lack of the `err` param
+example.FileRead_state = function(data) {
+  console.log("content", data);
+};
+fs.readFile("foo", example.addByCallback("FileRead"));
+// prints 'content', ...
+```
+
+**Event emitter listeners**
+
+Event emitter listeners are supported for delayed mutations in the same way as node-style callbacks. You want to use them to work with the DOM API and libraries exposing event emitters.
+
+**Event emitter API**
+
+Besides supporting event emitters as a mutation input, AsyncMachine exposes it's own event using the underlying emitter. Important difference between a standard one and the one used here is cancellation - once a listener returns `false`, the event propagation stops. It's used mostly by the [negotiation transition handlers](). The list of all events emitted by an instance of AsyncMachine can be found in the [API docs](https://tobiaszcudnik.github.io/asyncmachine/interfaces/iemit.html) along with the [event emitter API](https://tobiaszcudnik.github.io/asyncmachine/classes/eventemitter.html).
+
+You probably won't have to work with them, but the most noticeable one is `tick`, which fires every time the machine's state changes, which is usefull with eg performing repaints.
+
+Example:
+
+```typescript
+// define transitions
+const example = machine(["A", "B"]);
+example.add("A");
+example.once("tick", (states_before: string[]) => {
+  console.log(states_before);
+});
+example.add("B"); // prints '["A"]'
+```
+
 ### Object Oriented APIs
 
 ### Prototypal inheritance
@@ -1037,7 +1100,6 @@ Log level 3
 # Debugging
 
 ```typescript
-example.logLevel(1);
 example.statesToString(true);
 ```
 
