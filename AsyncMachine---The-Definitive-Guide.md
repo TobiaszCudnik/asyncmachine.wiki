@@ -19,7 +19,9 @@ The project borrows from the following concepts (warning - buzzwords ahead):
 
 # Basic topics
 
-AsyncMachine is best to be described by simply listing its features. Most of them will probably sound familiar. Those are:
+AsyncMachine is best to be described by simply listing its components and features. Most of them will probably sound familiar.
+
+Components:
 
 * states
 * transitions
@@ -27,6 +29,12 @@ AsyncMachine is best to be described by simply listing its features. Most of the
 * clocks
 * pipes
 * queues
+
+Features:
+
+* negotiation
+* cancellation
+* exception handling
 
 This guide includes many examples to make understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples makes use of the [machine factory](), which imports have been skipped for readability purposes. Assume that every example starts with:
 
@@ -313,35 +321,35 @@ const example = machine({
   A: { add: ["B"] },
   B: {}
 });
-example.A_state = function() {
+example.A_enter = function() {
   this.is(); // -> []
+  // this returns target states
   this.transition.to(); // -> ['A', 'B']
 };
+// 'A' is a requested state here
 example.add("A");
 ```
 
-### Negotiation handlers
+### Negotiation Handlers
 
-Negotiation handlers (`enter` and `exit`) get called as the third [transition step]() and allow every state participating in the transition (wheter it is a [requested](), [target](), one to be dropped or a [piped one]()) to abort the current transition by returning `false`. Negotiation handlers shouldn't be `async`, as the return will be ignored.
+Negotiation handlers (`enter` and `exit`) get called as the third [transition step]() of transition for every state which is going to be activated or de-activated. They are allowed to abort the current transition by returning `false`. Negotiation handlers shouldn't be `async`, as their return has to be `boolean`.
 
 Target states can be accessed using the `this.transition.to()` method, while `this.is()` still returns the base states (before the mutation).
 
 ```typescript
-const example = machine({
-  A: { add: ["B"] },
-  B: {}
-});
+const example = machine(["A"]);
 example.A_enter = function() {
   return false;
 };
-example.add("A");
+example.add("A"); //-> false
+example.is(); // -> []
 ```
-
-`// TODO cancellation by a negotiation handler is different than cancellation by relation resolution`
 
 ### Final handlers
 
-Final handlers (`state` and `end`) get called as the fifth [transition step](). Their purpose is to allocate and dispose resources, call APIs, and perform other actions with side effects. They can laverage [abort functions]() to achieve cancellation.
+Final handlers (`state` and `end`) get called as the fifth [transition step](). Their purpose is to allocate and dispose resources, call APIs, and perform other actions with side effects.
+
+Just like [negotiation handlers](), they get called for every [target state]() for every state which is going to be activated or de-activated. Final handlers can be `async` and control the flow cancellation by using [abort functions]().
 
 Target states can be accessed using the `this.is()` method, while `this.transition.before()` returns the base states (before the mutation).
 
@@ -416,21 +424,38 @@ Exception_state(
   )
 ```
 
-### Exception during transition handlers
+### Exception During Transition Handlers
 
-Exception thrown in one of the [negotiation handlers]():
+Exceptions in AsyncMachine don't break your flow nor stop the machine from running. Instead they add an exception state passing as much information as possible, allowing you to act accordingly. `Exception` and it's `Exception_state` handler are the only predefined state and handler in the base `AsyncMachine` class.
+
+**Exception thrown in one of the [negotiation handlers]():**
 
 1.  Aborts the whole transition
 1.  State of the machine stays untouched
 1.  [Add mutation]() to the `Exception` state is prepended to the queue
 
-Exception thrown in one of the [final handlers]():
+**Exception thrown in a synchronous [final handlers]():**
 
 1.  Transition is during the fourth step, so the machine's state has already been replaced with the target states
 1.  Not all of the [final handlers]() have been fully executed, so the machine's state isn't integral with the context
 1.  [Add mutation]() to the `Exception` state is prepended to the queue and the integrity should be manually restored
 
-`// TODO examples`
+**Exception thrown in an `async` [final handlers]():**
+
+1.  Transition is already finished, as async methods are executed on the next tick, so the machine's state has already been replaced with the target states
+1.  All of the [final handlers]() have finished or returned their `Promis`es, but it's not possible to determine if any of those are stil pending
+1.  [Add mutation]() to the `Exception` state is prepended to the queue to perform a proper action
+
+Example:
+
+```typescript
+const example = machine(["A"]);
+example.A_enter = function() {
+  throw new Error();
+};
+example.add("A"); //-> false
+example.is(); // -> ['Exception']
+```
 
 * exception during a negotiation handler
 * exception during a final handler
@@ -555,6 +580,66 @@ example.add(["A", "B"]); // prints 'B', then 'A'
 # Advanced topics
 
 Now once you have the basic understanding of the way AsyncMachine works we can dive deeper into more advanced subjects. Those are mostly extensions of the things already discussed.
+
+## Ways To Abort A Transition
+
+In the previous chapter we discussed the easiest way to abort a transition - [negotiation handlers](). They are not the only ones though, so lets look at the other ones, each with a working example.
+
+### Aborting By Requested States
+
+All the requested states of a mutation have to be accepted, which means not `drop`ped by any of active of about-to-be-active states. There's some ceaviot exceptions from that rule discussed in the [Relations Resolution Process section]().
+
+```typescript
+const example = machine({
+  A: { drop: ["B"] },
+  B: {}
+});
+example.add("A"); //-> true
+example.add("B"); //-> false
+example.is(); // -> ['A']
+```
+
+In the second mutation state `B` wasn't accepted, because the currently active state `A` have a `drop` relation with it. `B` being an explicitly requested state and a non-accepted one, aborted the transition (the return of the `add` method was `false`).
+
+An edge case are [auto states](), which are always requested in a group, but only one need to be accepted to make a transition pass the requested states requirement.
+
+### Aborting By Negotiation Handlers
+
+As already shown in the [Negotiation Handlers section]() you can easily abort any transition by returning `false` from either the `enter` or `exit` handlers (to abort a `drop` mutation). What's worth noticing is that **any** of the target states can abort a transition this way, not only handlers belonging to the requsted states.
+
+```typescript
+const example = machine({
+  A: { add: ["B"] },
+  B: {}
+});
+example.B_enter = function() {
+  return false;
+};
+example.add(["A", "B"]); //-> false
+example.is(); // -> []
+```
+
+The transition to `A, B` was rejected by the `B_enter` negotiation handler, thus the machine's state wasn't mutated. It didn't matter that the `B` state wasn't an explicitly requested, as [negotiation handlers] are triggered for every state which is going to be activated or de-activated.
+
+### Aborting By An Exception
+
+Another possibility to have a transition aborted is when an exception happens in:
+
+* negotiation handlers
+* synchronous final handler (`async` ones happen after the transition ends)
+
+```typescript
+const example = machine(["A"]);
+example.A_enter = function() {
+  throw new Error();
+};
+example.add("A"); //-> false
+example.is(); // -> ['Exception']
+```
+
+Refer to the [Exception During Transition Handlers section]() for more details and examples.
+
+### Aborting By A Pipe
 
 ## The target object
 
@@ -828,7 +913,7 @@ setNext(
 ): number;
 ```
 
-### Relations resolution process
+## Relation Resolution Process
 
 During relations resolution the engine makes decision which states will become the [target states of a transition]().
 
@@ -892,15 +977,17 @@ There's three level of logging:
 1.  Detailed relation resolution, called handlers, queued and rejected mutations
 1.  Verbose message like postponed mutations, pipe bindings, auto states
 
-**Log level 1**
+Example:
 
 ```typescript
+// LOG_LEVEL can be 1|2|3
+const LOG_LEVEL = 1;
 const example = machine({
   A: {},
   B: { auto: true }
 });
 // logLevel() method is chainable
-example.logLevel(1).id("example");
+example.logLevel(LOG_LEVEL).id("example");
 // register a handler for state A
 example.A_state = function() {};
 // register a rejecting handler for B's negotiation handler
@@ -908,63 +995,33 @@ example.B_enter = function() {
   return false;
 };
 example.add("A");
-/*
-Prints:
-[example] [states] +A
-*/
 ```
 
-**Log level 2**
+Log level 1
 
-```typescript
-const example = machine({
-  A: {},
-  B: { auto: true }
-});
-// logLevel() method is chainable
-example.logLevel(2).id("example");
-// register a handler for state A
-example.A_state = function() {};
-// register a rejecting handler for B's negotiation handler
-example.B_enter = function() {
-  return false;
-};
-example.add("A");
-/*
-Prints:
+```
+[example] [states] +A
+```
+
+Log level 2
+
+```
 [example] [add] A
 [example] [states] +A
 [example] [transition] A_state
 [example] [transition] B_enter
 [example] [cancelled] B, A by the method B_enter
-*/
 ```
 
-**Log level 3**
+Log level 3
 
-```typescript
-const example = machine({
-  A: {},
-  B: { auto: true }
-});
-// logLevel() method is chainable
-example.logLevel(3).id("example");
-// register a handler for state A
-example.A_state = function() {};
-// register a rejecting handler for B's negotiation handler
-example.B_enter = function() {
-  return false;
-};
-example.add("A");
-/*
-Prints:
+```
 [example] [add] A
 [example] [states] +A
 [example] [transition] A_state
 [example] [add:auto] state B
 [example] [transition] B_enter
 [example] [cancelled] B, A by the method B_enter
-*/
 ```
 
 ## Consumer API overview
