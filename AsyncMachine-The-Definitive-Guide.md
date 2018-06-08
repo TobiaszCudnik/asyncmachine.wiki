@@ -327,7 +327,7 @@ There's six steps to a transition:
 
 [Requested states]() combined with [active states]() and the [relations]() between them result in [target states]() of a transition. This phase is **abortable** - if any of the [requested states]() gets rejected, the **transition is aborted**. The only exception to this rule are [auto states](), which can be accepted separately.
 
-Target states can be accessed using the **transition.to** reference.
+Target states can be accessed using the `instance.to()` method or `instance.is()`, depending on the current step of the transition.
 
 ```typescript
 const example = machine({
@@ -347,7 +347,7 @@ example.add("A");
 
 Negotiation handlers (`enter` and `exit`) get called as the third [transition step]() of transition for every state which is going to be activated or de-activated. They are allowed to abort the current transition by returning `false`. Negotiation handlers shouldn't be `async`, as their return has to be `boolean`.
 
-Target states can be accessed using the `this.transition.to()` method, while `this.is()` still returns the base states (before the mutation).
+Target states can be accessed using the `instance.to()` method, while `this.is()` still returns the base states (before the mutation).
 
 ```typescript
 const example = machine(["A"]);
@@ -364,7 +364,7 @@ Final handlers (`state` and `end`) get called as the fifth [transition step](). 
 
 Just like [negotiation handlers](), they get called for every [target state]() for every state which is going to be activated or de-activated. Final handlers can be `async` and control the flow cancellation by using [abort functions]().
 
-Target states can be accessed using the `this.is()` method, while `this.transition.before()` returns the base states (before the mutation).
+Target states can be accessed using the `this.is()` method, while `this.from()` returns the base states (before the mutation).
 
 ```typescript
 const example = machine({
