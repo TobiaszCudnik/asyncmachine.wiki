@@ -1,5 +1,27 @@
+PDF=./node_modules/.bin/puppeteer-pdf
+
 pdf:
-	grip AsyncMachine---The-Definitive-Guide.md --export AsyncMachine---The-Definitive-Guide.html
-	echo "1. leave remove nesting of `article` to have `body > article`"
-	echo "2. remove the top margin"
-	echo "3. print with a browser"
+	make html
+	make fix-github-styling
+	make merge
+	make html-to-pdf
+
+html:
+	grip AsyncMachine-The-Definitive-Guide.md --export tmp/content.html
+	grip _Sidebar.md --export tmp/toc.html
+
+merge:
+	node scripts/merge.js
+
+fix-github-styling:
+	node scripts/fix-github-styling tmp/content.html
+	node scripts/fix-github-styling tmp/toc.html
+
+html-to-pdf:
+	$(PDF) tmp/full.html \
+		--path AsyncMachine-The-Definitive-Guide.pdf \
+		--marginTop 50px \
+		--marginBottom 50px \
+		--marginLeft 50px \
+		--marginRight 50px \
+
