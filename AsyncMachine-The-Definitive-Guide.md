@@ -38,10 +38,10 @@ Features:
 * automatic states
 * exception handling
 
-This guide includes many examples to make understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples makes use of the [machine factory](), which imports have been skipped for readability purposes. Assume that every example starts with:
+This guide includes many examples to makes understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples make use of the [`machine` factory](), which imports have been omitted for readability purposes. Assume that every example starts with:
 
 ```typescript
-import { machine } from "asyncmachine";
+import { machine } from 'asyncmachine'
 ```
 
 It's also required to have the npm module installed:
@@ -54,94 +54,96 @@ npm install asyncmachine
 
 ### Everything is a state
 
-The basic idea of AsyncMachine is very simple - **everything is a state**. **State** represents certain abstraction in time. Classic example of a problem which can be easily solved using states is an elevator - it can be on each of the floors, it may be going down or up, it may have pushed buttons and it may also be stopped. Some of those states can happen simultaneously, others are mutually exclusive.
+The basic idea of AsyncMachine is very simple - **everything is a state**. A state represents certain abstraction in time. Classic example of a problem which can be easily solved using states is an elevator - it can be on each of the floors, it may be going down or up, it may have pushed buttons or it may be stopped. Some of those states can happen simultaneously, others are mutually exclusive.
 
 ### State definition
 
-State definition is it's name and a JSON-like structure describing it's properties and relations (more about those later). Here's TypeScript interface:
+State definition is it's name and a JSON-like structure describing it's properties and relations (more about those later). Here's a TypeScript interface:
 
 ```typescript
 interface IState {
   // relations
-  add?: string[];
-  drop?: string[];
-  require?: string[];
-  after?: string[];
+  add?: string[]
+  drop?: string[]
+  require?: string[]
+  after?: string[]
 
   // properties
-  auto?: boolean;
-  multi?: boolean;
+  auto?: boolean
+  multi?: boolean
 }
 ```
 
 ### What to consider a "state"
 
-State represents a model of your program's input, output and side effects. The fact that certain states are active or not is based on the processed data and external APIs. In case of the elevator example mentioned above, you probably don't want to make every passenger a state described by it's name, although it could be useful to have states like `Empty`, `Boarded` and `Overfilled`.
+States represent a model of your program's input, output and side effects. The fact that certain states are active or not is based on the processed data and external APIs. In case of the elevator example mentioned above, you probably don't want to make every passenger a state described by it's name, although it could be useful to have states like `Empty`, `Boarded` and `Overfilled`.
 
 In short - **not all of you app's data should be considered "states"**, as those represent a higher-level view on what's happening in your program.
 
 ### Asynchronous state
 
-Considering that everything is a state, representing asynchrony can be achieved by creating two separate states - **in progress** and **done**. For example, when downloading a file, it would be `Downloading` and `Downloaded`. Having every meaningful action and event encapsulated as a state allows us to precisely react on input events. In case of the previous example, we could've had another states called `ButtonPressed`, which triggers the download, but makes a different decision in case the state `Downloading` is currently active. Same goes for `Downloaded` which can behave differently if there has been another `Downloading` state since the download process began.
+Considering that everything is a state, representing asynchrony can be achieved by creating two separate states - **in progress** and **done**. For example, when downloading a file, it would be `Downloading` and `Downloaded`. Having every meaningful action and event encapsulated as a state allows us to precisely react on input events. In case of the "download" example, we could've had another states called `ButtonPressed`, which triggers the download, but makes a different decision in case the state `Downloading` is currently active. Same goes for `Downloaded` which can behave differently if there has been another `Downloading` state since the download process began.
 
 ### Mutating the state
 
-In AsyncMachine, **every state mutation is synchronous** and executed by a transition (but let's not worry about transitions just yet). This takes advantage of the event loop, which also is always synchronous during a single tick. Here are the most basic methods to alter the state of a machine:
+In AsyncMachine, **every state mutation is synchronous** and executed by a transition (but let's not worry about transitions just yet). This takes an advantage of the event loop, which also is always synchronous during a single tick. Here are the most basic methods to alter the state of a machine:
 
-#### Add
+#### `add` mutation
 
 **Add** is the most popular method, as it preserves the currently active states.
 
 ```typescript
 class AM {
-  add(states: string[] | string, ...params: any[]): boolean | null;
+  add(states: string[] | string, ...params: any[]): boolean | null
 }
 ```
 
 Example:
 
 ```typescript
-const example = machine(["A", "B", "C"]);
-example.add("A");
-example.is(); // -> ['A']
+const example = machine(['A', 'B', 'C'])
+example.is() // -> []
+example.add('A')
+example.is() // -> ['A']
 ```
 
-#### Drop
+#### `drop` mutation
 
 **Drop** de-activates only specified states.
 
 ```typescript
 class AM {
-  drop(states: string[] | string, ...params: any[]): boolean | null;
+  drop(states: string[] | string, ...params: any[]): boolean | null
 }
 ```
 
 Example:
 
 ```typescript
-const example = machine(["A", "B", "C"]);
-example.add(["A", "B"]);
-example.drop("A");
-example.is(); // -> ['B']
+const example = machine(['A', 'B', 'C'])
+example.add(['A', 'B'])
+example.is() // -> ['A', 'B']
+example.drop('A')
+example.is() // -> ['B']
 ```
 
-#### Set
+#### `set` mutation
 
-**Set** removes all currently active states and activates only the passed ones - could also be called `force`.
+**Set** removes all the currently active states and activates only the passed ones - it could also be called `force`.
 
 ```typescript
 class AM {
-  set(states: string[] | string, ...params: any[]): boolean | null;
+  set(states: string[] | string, ...params: any[]): boolean | null
 }
 ```
 
 Example:
 
 ```typescript
-const example = machine(["A", "B", "C"]);
-example.add("A");
-example.set("B");
-example.is(); // -> ['B']
+const example = machine(['A', 'B', 'C'])
+example.add('A')
+example.set('B')
+example.is() // -> ['B']
 ```
 
 Additionally, **mutations aren't nested** - one can happen only after the first one finishes. The trick is a **tri-state logic** - after you try to mutate the state of a machine, you can get the following returns:
@@ -150,82 +152,85 @@ Additionally, **mutations aren't nested** - one can happen only after the first 
 * `false` - rejected
 * `null` - queued
 
-You can check prior to mutating if the machine is busy executing another transition by using the `duringTransition()` method (more about that in the [locks section]()).
+You can check prior to mutating if the machine is busy executing another transition by using the `duringTransition()` method (more about that in the [Locks section]()).
 
 ### Machine definition
 
-The simplest way to define a state machine is to provide an object with state names assigned to a state definitions and use the `machine` factory, like so:
+The simplest way to define an asyncmachine is to provide an object with state names assigned to their state definitions and use the `machine` factory, like so:
 
 ```typescript
 const state = {
-  Wet: { require: ["Water"] },
-  Dry: { drop: ["Wet"] },
-  Water: { add: ["Wet"], drop: ["Dry"] }
-};
-const example = machine(state);
+  Wet: { require: ['Water'] },
+  Dry: { drop: ['Wet'] },
+  Water: { add: ['Wet'], drop: ['Dry'] }
+}
+const example = machine(state)
 ```
 
-State names have predefined **naming convention** which is `CamelCase`. Thanks to that they are easily distinguishable from a [handler's suffix](), which follows the states name in `snake_case`. They also can't start with a number.
+State names have a predefined **naming convention** which is `CamelCase`. Thanks to that they are easily distinguishable from a [handler's suffix](), which follows the state's name using `snake_case`. State names also can't start with a number.
 
-An important thing when defining a machine is to give it's an ID. This is optional as a random ID is always assigned, but helps reading the log and inspecting the state graph.
+An important thing when defining a machine is to give it an ID using the `id(name: string)` method. This is optional as a random ID is always assigned, but helps reading the logs and inspecting the state graph. The `id()` method is chainable.
 
 Example:
 
 ```typescript
-const example = machine(["A"]);
+const example = machine(['A'])
 // the id() methos is chainable
-example.id("example");
+example.id('example')
 ```
 
-### State clock
+### State clocks
 
-**Every state has a clock**, which increments every time state changes from being in-active to active. The purpose of the state clock is to distinguish different instances of the same state. Like in the example above about a button and a download process, the `Downloaded` state can check if the he has been originated by the current `Downloading` state. This prevents a common race condition in JavaScript called **double callback execution**.
+**Every state has a clock**, which increments every time a state changes from being in-active to active. The purpose of a state clock is to distinguish different instances of the same state. Like in the "download" example about a button and a download process, the `Downloaded` state can check if it has been originated by the current `Downloading` state. This prevents a common race condition in JavaScript called a **double callback execution**.
 
-The API for the clock is as trivial as `clock(state: string): number`. In most cases the calls to the clock are done by higher order functions, but being aware of the concept is crucial to understanding of how AsyncMachine works.
+The API for the clock is as trivial as `clock(state: string): number`. In most cases the calls to the clock are done by higher order functions, but being aware of the concept is crucial for understanding of how AsyncMachine works.
 
 ### Checking the current state
 
 Synchronous state checks are performed by the `is()` method. It serves both asserting a state and getting the current one. Consider the following example:
 
 ```typescript
-const example = machine(["A", "B", "C"]);
-example.add("A");
-example.is(); // -> ['A']
-example.is("A"); // -> true
-example.is("B"); // -> false
-example.is("A", example.clock("A")); // -> true
+const example = machine(['A', 'B', 'C'])
+example.is() // -> []
+example.add('A')
+example.is() // -> ['A']
+example.is('A') // -> true
+example.is('B') // -> false
+example.is('A', example.clock('A')) // -> true
 ```
 
-First three calls are pretty straightforward, while the last one can be harder to understand. What it does is it asserts that the given state is currently in that specific tick (of it's clock). Usually you'd store the clock beforehand and check it later in the execution (eg in a callback).
+First four calls are pretty straightforward, while the last one can be harder to understand. What it does is it asserts that the given state is currently in that specific tick (of it's clock). Usually you'd store the clock beforehand and check it later in the execution (eg in a callback), like so:
+
+`// TODO clock example`
 
 ### Finite State Machine vs Multi State Machine
 
-Pretty much everyone is more-or-less familiar with the idea of a Finite State Machine (FSM), either from college, books or the internet. It's one of the most basic and powerful tools in Computer Science. AsyncMachine isn't one of those. It can have many simultaneously active state and during a mutation triggers more than one transition (handler in this case). That makes it fall into the category of non-deterministic state machines and comparisons to FSM will not make it easier to understand the presented concepts.
+Pretty much everyone is more-or-less familiar with the idea of a Finite State Machine (FSM), either from college, books or the internet. It's one of the most basic and powerful tools in Computer Science. AsyncMachine isn't one of those. It can have many simultaneously active states and during a mutation it triggers more than one transition (a handler in this case). That makes it fall into the category of non-deterministic state machines and comparisons to FSM will not make it easier to understand the presented concepts.
 
 ### Auto states
 
-Auto states are one of the most powerful concepts of AsyncMachine. Those are simply the **states which after every mutation will try to activate themselves**, considering their dependencies are met. In a more technical description - after every transition, there can be another transition consisting of auto states only. If at least one of them gets accepted - the machine mutates again. Mentioned transition is prepended to the queue, that means it happens immediately after each mutation instead of being queued like manual mutations.
+Automatic (`auto`) states are one of the most powerful concepts of AsyncMachine. Those are simply the **states which after every mutation will try to activate themselves**, considering their dependencies are met. In a more technical description - after every transition, there can be another transition consisting of auto states only. If at least one of them gets accepted - the machine mutates again. Mentioned transition is prepended to the queue, that means it happens immediately after each mutation instead of being queued like manual mutations.
 
 ### Multi states
 
-Multi state describe a state which can be set many times. It always trigger "enter" and "state" [transition handlers](), plus the [clock]() is always incremented. It's useful for describing many instances of the same event (eg a network input) without having to define more than one transition handler. Additionally, the incremented clock allows you to manually synchronize callback results.
+Multi-state describes a state which can be activated many times, without being de-activated in the meantime. It always trigger `enter` and `state` [transition handlers](), plus the [clock]() is always incremented. It's useful for describing many instances of the same event (eg network input) without having to define more than one transition handler. Additionally, the incremented clock allows you to manually synchronize callback results. `Exception` is a good example of a `multi` state.
 
 ### Actions as states
 
-A state usually describes something more "persistent" then an action, eg `Click` is an action while `Downloaded` is a real state. Those are of course very common and still can be represented in AsyncMachine. All that's needed is a self `drop` at the end of the [final transition handler](). Code example:
+A state usually describes something more "persistent" then an action, eg `Click` is an action while `Downloaded` is a real state. Those are of course very common and still can be represented in AsyncMachine. All that's needed is a self `drop` at the end of the [final transition handler](). Example:
 
 ```typescript
-const example = machine(["Click"]);
+const example = machine(['Click'])
 example.Click_state = function() {
-  this.drop("Click");
-};
+  this.drop('Click')
+}
 ```
 
 In this way the state of a machine stays integral and you can reference the action using [state relations]().
 
 ## Transitions
 
-A transition is a [mutation]() of machine's active states to a different subset of possible states. Eg machine with states `['A', 'B', 'C']` can have state mutated from `['A']` to `['A', 'B']`. Each transition has several steps and (optionally) calls several [handlers](). Exception to this rule is the [self transition handler]() and the [multi states](), which trigger a [self transition handlers]() for a **mutation request to an already active state**.
+Transition performs a [synchronous mutation]() of machine's active states to a different subset of possible states. Eg machine with states `['A', 'B', 'C']` can have state mutated from `['A']` to `['A', 'B']`. Each transition has several steps and (optionally) calls several [handlers](). Exception to this rule are [self transition handlers]() and [multi states](), which trigger a [self transition handlers]() for a **mutation request to an already active state**. `// TODO wrong`
 
 ### Transition handlers
 
@@ -261,21 +266,21 @@ Transition handlers can be defined in two ways:
 * As an object method - on the machine itself, or on the [target object]()
 * As an event listener
 
-Example of both declaration types for an `A_enter` [negotiation phase transition handler]():
+Example of both declaration types for `A_enter` [negotiation transition handler]():
 
 ```typescript
-const example = machine(["A", "B"]);
+const example = machine(['A', 'B'])
 // method handler
 example.A_enter = function() {
   // handler's logic
-};
+}
 // listener handler
-example.on("A_enter", function() {
+example.on('A_enter', function() {
   // handler's logic
-});
+})
 ```
 
-It's important to note, that when binding a listener using the [event emitter API]() it can be **executed immediately** in case:
+It's important to note, that when binding a listener using the [event emitter API]() it can be **executed immediately** for:
 
 * `A_enter` and `A_state` when the state `A` is currently active
 * `A_exit` and `A_end` when the state `A` is currently in-active
@@ -283,31 +288,31 @@ It's important to note, that when binding a listener using the [event emitter AP
 Example:
 
 ```typescript
-const example = machine(["A"]);
-example.add(["A"]);
-example.on("A_enter", function() {
-  console.log("executed");
-});
+const example = machine(['A'])
+example.add(['A'])
+example.on('A_enter', function() {
+  console.log('executed')
+})
 // will print 'executed'
 ```
 
 ### Passing params
 
-When you pass parameters to one of the [mutation methods]() you can also provide additional parameters, besides the names of the [requested states](). Those parameters will be passed only to the [requested states]() and not to all the [target states](). Code example:
+When you pass parameters to one of the [mutation methods]() you can also provide additional parameters, besides the names of the [requested states](). Those parameters will be passed only to the [requested states]() and not to all of the [target states](). Example:
 
 ```typescript
 const example = machine({
-  A: { add: ["B"] },
+  A: { add: ['B'] },
   B: {}
-});
+})
 // method handler
 example.A_state = function(param) {
-  console.log("A", param);
-};
+  console.log('A', param)
+}
 example.B_state = function(param) {
-  console.log("B", param);
-};
-example.add("A", "param");
+  console.log('B', param)
+}
+example.add('A', 'param')
 // prints:
 // "A", "param"
 // "B", undefined
@@ -317,51 +322,51 @@ example.add("A", "param");
 
 There's six steps to a transition:
 
-1.  Lock checks - this includes the [queue lock]() and the [machine lock](). See the [queues section]() for more info.
-1.  [Relations resolution]() - computing the active states for the machine after the transition is over.
-1.  [Negotiation handlers]() - for each of the states which are about to be activated or de-activated. Every of which can say **NO** in which case the transition is cancelled.
+1.  Lock checks - this includes the [queue lock]() and the [machine lock](). See the [Queues section]() for more info.
+1.  [Relations resolution]() - computing the active states for the machine after the transition is over ([target states]()).
+1.  [Negotiation handlers]() - methods called for each of the states which are about to be activated or de-activated. Every of which can say **NO** in which case the transition is **aborted**.
 1.  Set the [target states]() as [active]()
-1.  [Final handlers]() - for each of the target states which do actual work (allocate and dispose resources, call APIs, etc).
+1.  [Final handlers]() - methods called for each of the states which are about to be activated or de-activated. They do the actual work - allocate and dispose resources, call APIs, etc.
 1.  Release the [machine lock]().
 
 ### Calculating the target states
 
-[Requested states]() combined with [active states]() and the [relations]() between them result in [target states]() of a transition. This phase is **abortable** - if any of the [requested states]() gets rejected, the **transition is aborted**. The only exception to this rule are [auto states](), which can be accepted separately.
+[Requested states]() combined with [active states]() and the [resolved relations]() result in [target states]() of a transition. This phase is **abortable** - if any of the [requested states]() gets rejected, the **transition is aborted**. The only exception to this rule are [auto states](), which can be accepted independently.
 
 Target states can be accessed using the `instance.to()` method or `instance.is()`, depending on the current step of the transition.
 
 ```typescript
 const example = machine({
-  A: { add: ["B"] },
+  A: { add: ['B'] },
   B: {}
-});
+})
 example.A_enter = function() {
-  this.is(); // -> []
+  this.is() // -> []
   // this returns target states
-  this.transition.to(); // -> ['A', 'B']
-};
+  this.to() // -> ['A', 'B']
+}
 // 'A' is a requested state here
-example.add("A");
+example.add('A')
 ```
 
 ### Negotiation Handlers
 
-Negotiation handlers (`enter` and `exit`) get called as the third [transition step]() of transition for every state which is going to be activated or de-activated. They are allowed to abort the current transition by returning `false`. Negotiation handlers shouldn't be `async`, as their return has to be `boolean`.
+Negotiation handlers (`_enter` and `_exit`) get called as the third [transition step]() of transition for every state which is going to be activated or de-activated. They are allowed to [abort the current transition]() by returning `false`. Negotiation handlers shouldn't be `async`, as their return has to be `boolean`.
 
 Target states can be accessed using the `instance.to()` method, while `this.is()` still returns the base states (before the mutation).
 
 ```typescript
-const example = machine(["A"]);
+const example = machine(['A'])
 example.A_enter = function() {
-  return false;
-};
-example.add("A"); //-> false
-example.is(); // -> []
+  return false
+}
+example.add('A') //-> false
+example.is() // -> []
 ```
 
 ### Final handlers
 
-Final handlers (`state` and `end`) get called as the fifth [transition step](). Their purpose is to allocate and dispose resources, call APIs, and perform other actions with side effects.
+Final handlers (`_state` and `_end`) get called as the fifth [transition step](). Their purpose is to allocate and dispose resources, call APIs, and perform other actions with side effects.
 
 Just like [negotiation handlers](), they get called for every [target state]() for every state which is going to be activated or de-activated. Final handlers can be `async` and control the flow cancellation by using [abort functions]().
 
@@ -369,53 +374,54 @@ Target states can be accessed using the `this.is()` method, while `this.from()` 
 
 ```typescript
 const example = machine({
-  A: { add: ["B"] },
+  A: { add: ['B'] },
   B: {}
-});
+})
 example.A_enter = function() {
-  return false;
-};
-example.add("A");
+  return false
+}
+example.add('A')
 ```
 
 ### Abort functions
 
-Because of the way the event loop works theres only two ways to cancel a function / method:
+Because of the way the event loop works theres only two ways to cancel a rinning function / method:
 
 1.  Control-flow based (`return` or conditional statements)
 1.  Generators
 
-AsyncMachine makes the **control-flow based** cancellation fairly easy to use by laveraging a combination of states and their clocks. It exposes the `this.getAbort()` method which then returns a function. Calls to the returned function tell you if you should abort the execution or not. `getAbort` should be called inside of [final handlers]() and can be nested. In case of nesting, inner abort functions influence the outer ones.
+AsyncMachine makes the **control-flow based** cancellation fairly easy to use by laveraging a combination of [states]() and their [clocks](). It exposes the `getAbort()` method which then returns a function. Calls to the returned function tell you if you should abort the execution or not. `getAbort()` should be called inside of [final handlers]() and can be nested. In case of nesting, inner abort functions influence the outer ones (in other words they "bubble").
 
 Signature:
 
 ```typescript
 class AM {
-  getAbort(states: string[], abort?: () => boolean): () => boolean;
+  getAbort(states: string[], abort?: () => boolean): () => boolean
 }
 ```
 
 Example:
 
 ```typescript
-import delay from "delay";
-const example = machine({
-  A: {}
-});
+import delay from 'delay'
+const example = machine(['A'])
+// define a handler (won't be executed till later)
 example.A_state = async function() {
-  const abort = this.getAbort(["A"]);
+  // you have to pass the state names explicitly
+  const abort = this.getAbort(['A'])
   // wait for 2 seconds
-  await delay(2000);
-  // at this point `abort()` returns true, as the state's A clock changed
-  // from 1 to 2
-  if (abort()) return;
+  await delay(2000)
+  // at this point `abort()` returns true, because
+  // ...the state's A clock changed from 1 to 2
+  if (abort()) return
   // this line will never get executed
-};
-// set the state A and then set it again after a second
-example.add("A");
+}
+// `add` the state A and then `drop` and `add` it again after a second
+example.add('A')
 setTimout(function() {
-  example.set("A");
-}, 1000);
+  example.drop('A')
+  example.add('A')
+}, 1000)
 ```
 
 `// TODO example of nested abort functions`
@@ -438,51 +444,52 @@ class AM {
     exception_src_handler: string,
     // eg ['B']
     async_target_states?: string[]
-  );
+  )
 }
 ```
 
 ### Exception During Transition Handlers
 
-Exceptions in AsyncMachine don't break your flow nor stop the machine from running. Instead they add an exception state passing as much information as possible, allowing you to act accordingly. `Exception` and it's `Exception_state` handler are the only predefined state and handler in the base `AsyncMachine` class.
+Exceptions in AsyncMachine don't stop your machine from running. Instead, they add the `Exception` state and pass as much information to it as possible, allowing you to act accordingly. `Exception` and it's `Exception_state` handler are the only predefined state and a handler in the base `AsyncMachine` class.
 
-**Exception thrown in one of the [negotiation handlers]():**
+**Exception thrown in a [negotiation handler]():**
 
-1.  Aborts the whole transition
-1.  State of the machine stays untouched
-1.  [Add mutation]() to the `Exception` state is prepended to the queue
+1.  Aborts the whole transition.
+1.  State of the machine stays untouched.
+1.  [Add mutation]() to the `Exception` state is prepended to the queue.
 
-**Exception thrown in a synchronous [final handlers]():**
+**Exception thrown in a synchronous [final handler]():**
 
-1.  Transition is during the fourth step, so the machine's state has already been replaced with the target states
-1.  Not all of the [final handlers]() have been fully executed, so the machine's state isn't integral with the context
-1.  [Add mutation]() to the `Exception` state is prepended to the queue and the integrity should be manually restored
+1.  Transition is during the fourth step, so the machine's state has already been replaced with the [target states]().
+1.  Not all of the [final handlers]() have been fully executed, so the machine's state isn't integral with the context.
+1.  [Add mutation]() to the `Exception` state is prepended to the queue and the integrity should be manually restored.
 
-**Exception thrown in an `async` [final handlers]():**
+**Exception thrown in an `async` [final handler]():**
 
-1.  Transition is already finished, as async methods are executed on the next tick, so the machine's state has already been replaced with the target states
-1.  All of the [final handlers]() have finished or returned their `Promis`es, but it's not possible to determine if any of those are stil pending
-1.  [Add mutation]() to the `Exception` state is prepended to the queue to perform a proper action
+1.  Transition is already finished, as async methods are executed on the next tick, so the machine's state has already been replaced with the [target states]().
+1.  All of the [final handlers]() have finished or returned their `Promise`s, but it's not possible to determine if any of those are still pending.
+1.  [Add mutation]() to the `Exception` state is prepended to the queue to perform the proper action.
 
 Example:
 
 ```typescript
-const example = machine(["A"]);
+const example = machine(['A'])
 example.A_enter = function() {
-  throw new Error();
-};
-example.add("A"); //-> false
-example.is(); // -> ['Exception']
+  throw new Error()
+}
+example.add('A') // -> false
+example.is() // -> ['Exception']
 ```
 
-* exception during a negotiation handler
-* exception during a final handler
-* exception during a delayed mutation
+`// TODO exception during a negotiation handler`
+`// TODO exception during a final handler`
+`// TODO exception during a delayed mutation`
 
 ### Custom exception handler
 
-* example
-* exception during an exception handler
+`// TODO definition`
+`// TODO example`
+`// TODO exception during an exception handler // TODO move to advanced topics`
 
 ## State relations
 
@@ -491,14 +498,14 @@ There's several types of possible relations between states. Their meaning is ver
 ```typescript
 interface IState {
   // relations
-  add?: string[];
-  drop?: string[];
-  require?: string[];
-  after?: string[];
+  add?: string[]
+  drop?: string[]
+  require?: string[]
+  after?: string[]
 
   // properties
-  auto?: boolean;
-  multi?: boolean;
+  auto?: boolean
+  multi?: boolean
 }
 ```
 
@@ -508,11 +515,11 @@ The `add` relation tries to activate the listed states along with itself. Their 
 
 ```typescript
 const example = machine({
-  A: { add: ["B"] },
+  A: { add: ['B'] },
   B: {}
-});
-example.add(["A"]); // -> true
-example.is(); // -> ['A', 'B']
+})
+example.add(['A']) // -> true
+example.is() // -> ['A', 'B']
 ```
 
 ### `drop` relation
@@ -524,11 +531,11 @@ Example of an [accepted transition]() involving a `drop` relation:
 ```typescript
 const example = machine({
   A: {},
-  B: { drop: ["A"] }
-});
-example.add(["A"]); // -> true
-example.add(["B"]); // -> true
-example.is(); // -> ['B']
+  B: { drop: ['A'] }
+})
+example.add(['A']) // -> true
+example.add(['B']) // -> true
+example.is() // -> ['B']
 ```
 
 Example of a [rejected transition]() involving a `drop` relation - some of the [requested states]() `drop` other [requested states]().
@@ -536,10 +543,10 @@ Example of a [rejected transition]() involving a `drop` relation - some of the [
 ```typescript
 const example = machine({
   A: {},
-  B: { drop: ["A"] }
-});
-example.add(["A", "B"]); // -> false
-example.is(); // -> []
+  B: { drop: ['A'] }
+})
+example.add(['A', 'B']) // -> false
+example.is() // -> []
 ```
 
 Example of a [rejected transition]() involving a `drop` relation - some of the [active states]() `drop` some of the [requested states]().
@@ -547,11 +554,11 @@ Example of a [rejected transition]() involving a `drop` relation - some of the [
 ```typescript
 const example = machine({
   A: {},
-  B: { drop: ["A"] }
-});
-example.add("B"); // -> true
-example.add("A"); // -> false
-example.is(); // -> ['B']
+  B: { drop: ['A'] }
+})
+example.add('B') // -> true
+example.add('A') // -> false
+example.is() // -> ['B']
 ```
 
 ### `require` relation
@@ -563,11 +570,11 @@ Example of an [accepted transition]() involving a `require` relation:
 ```typescript
 const example = machine({
   A: {},
-  B: { require: ["A"] }
-});
-example.add(["A"]); // -> true
-example.add(["B"]); // -> true
-example.is(); // -> ['A', 'B']
+  B: { require: ['A'] }
+})
+example.add(['A']) // -> true
+example.add(['B']) // -> true
+example.is() // -> ['A', 'B']
 ```
 
 Example of a [rejected transition]() involving a `require` relation:
@@ -575,10 +582,10 @@ Example of a [rejected transition]() involving a `require` relation:
 ```typescript
 const example = machine({
   A: {},
-  B: { require: ["B"] }
-});
-example.add(["B"]); // -> false
-example.is(); // -> []
+  B: { require: ['A'] }
+})
+example.add(['B']) // -> false
+example.is() // -> []
 ```
 
 ### `after` relation
@@ -587,16 +594,16 @@ The `after` relation decides about the order of the [transition handlers](). Han
 
 ```typescript
 const example = machine({
-  A: { after: ["B"] },
+  A: { after: ['B'] },
   B: {}
-});
+})
 example.A_state = function() {
-  console.log("A");
-};
+  console.log('A')
+}
 example.B_state = function() {
-  console.log("B");
-};
-example.add(["A", "B"]); // prints 'B', then 'A'
+  console.log('B')
+}
+example.add(['A', 'B']) // prints 'B', then 'A'
 ```
 
 # Advanced topics
@@ -605,7 +612,7 @@ Now once you have the basic understanding of the way AsyncMachine works we can d
 
 ## Ways To Abort A Transition
 
-In the previous chapter we discussed the easiest way to abort a transition - [negotiation handlers](). They are not the only ones though, so lets look at the other ones, each with a working example.
+In the previous chapter we discussed the easiest way to abort a transition - [negotiation handlers](). They are not the only ones though, so lets look at the other ways, each with a working example.
 
 ### Aborting By Requested States
 
@@ -613,12 +620,12 @@ All the requested states of a mutation have to be accepted, which means not `dro
 
 ```typescript
 const example = machine({
-  A: { drop: ["B"] },
+  A: { drop: ['B'] },
   B: {}
-});
-example.add("A"); //-> true
-example.add("B"); //-> false
-example.is(); // -> ['A']
+})
+example.add('A') // -> true
+example.add('B') // -> false
+example.is() // -> ['A']
 ```
 
 In the second mutation state `B` wasn't accepted, because the currently active state `A` have a `drop` relation with it. `B` being an explicitly requested state and a non-accepted one, aborted the transition (the return of the `add` method was `false`).
@@ -627,36 +634,36 @@ An edge case are [auto states](), which are always requested in a group, but onl
 
 ### Aborting By Negotiation Handlers
 
-As already shown in the [Negotiation Handlers section]() you can easily abort any transition by returning `false` from either the `enter` or `exit` handlers (to abort a `drop` mutation). What's worth noticing is that **any** of the target states can abort a transition this way, not only handlers belonging to the requsted states.
+As already shown in the [Negotiation Handlers section]() you can easily abort any transition by returning `false` from either the `_enter` or `_exit` handlers (to abort a `drop` mutation). What's worth noticing is that **any** of the target states can abort a transition this way, not only handlers belonging to the [requsted states]().
 
 ```typescript
 const example = machine({
-  A: { add: ["B"] },
+  A: { add: ['B'] },
   B: {}
-});
+})
 example.B_enter = function() {
-  return false;
-};
-example.add(["A", "B"]); //-> false
-example.is(); // -> []
+  return false
+}
+example.add(['A']) //-> false
+example.is() // -> []
 ```
 
-The transition to `A, B` was rejected by the `B_enter` negotiation handler, thus the machine's state wasn't mutated. It didn't matter that the `B` state wasn't an explicitly requested, as [negotiation handlers] are triggered for every state which is going to be activated or de-activated.
+The transition to `A, B` was rejected by the `B_enter` [negotiation handler](), thus the machine's state wasn't mutated. It didn't matter that `B` state wasn't explicitly requested, as [negotiation handlers]() are triggered for every state which is going to be [activated]() or [de-activated]().
 
 ### Aborting By An Exception
 
-Another possibility to have a transition aborted is when an exception happens in:
+Another possibility to have a transition aborted is when an exception happens during:
 
 * negotiation handlers
-* synchronous final handler (`async` ones happen after the transition ends)
+* synchronous final handlers (`async` ones happen after the transition ends)
 
 ```typescript
-const example = machine(["A"]);
+const example = machine(['A'])
 example.A_enter = function() {
-  throw new Error();
-};
-example.add("A"); //-> false
-example.is(); // -> ['Exception']
+  throw new Error()
+}
+example.add('A') //-> false
+example.is() // -> ['Exception']
 ```
 
 Refer to the [Exception During Transition Handlers section]() for more details and examples.
@@ -665,52 +672,52 @@ Refer to the [Exception During Transition Handlers section]() for more details a
 
 `// TODO`
 
-## The target object
+## The Target Object
 
-Defining methods on every new instance (like in all of the examples here) is usually not the best idea, but worry not, theres better ways. One of then is the **target object** and others are discussed in the [Object Oriented APIs section]().
+Defining methods on every new instance (like in all of the examples here) is usually not the best idea, but worry not, theres better ways. One of them is the **target object** and others are discussed in the [Object Oriented APIs section]().
 
 The `setTarget()` method simply redirects the [transition handler]() calls to an outside object. You can define and instantiete that object in whatever way works for you, so thats the most flexible solution.
 
 Example:
 
 ```typescript
-const example = machine(["A"]);
 class Target {
   A_state() {
-    console.log("A_state");
+    console.log('A_state')
   }
 }
-const target = new Target();
-example.setTarget(target);
-example.add("A"); // prints 'A_state'
+const example = machine(['A'])
+const target = new Target()
+example.setTarget(target)
+example.add('A') // prints 'A_state'
 ```
 
-In the example above the `A_state` method is defined on the Target's prototype and thus doesn't get duplicated with every instance. Calling super methods also works well with this solution, although you have to keep in mind that the default `Exception_state` handler is defined on the machine's prototype. Refer to the [exception handling section]() for more details.
+In the above example the `A_state` method is defined on the `Target`'s prototype and thus doesn't get duplicated with every instance. Calling super methods also works well with this solution, although you have to keep in mind that the default `Exception_state` handler is defined on the machine's prototype. Refer to the [Exception Handling section]() for more details.
 
-## Waiting for states sets
+## Waiting For States Sets
 
-While waiting for one specific state is easy by using the [event emitter API](), waiting for a set of active states isn't trivial. That's one AsyncMachine provides two async methods making it fairly easy:
+While waiting for one specific state is easy by using the [event emitter API](), waiting for a set of active states isn't that trivial. That's why AsyncMachine provides two async methods making it fairly easy:
 
 * `when(states: string[]): Promise<void>`
 * `whenNot(states: string[]): Promise<void>`
 
-`when` returns when all of the given states are set, while `whenNot` works the opposite - returns when all of the given state's aren't set. Remember that it's an `async` function, and waiting for it is equivalent of event emitter's `once` method, not `on` - that means the code after `await` will be executed only once.
+`when` returns when all of the given states are set, while `whenNot` works the opposite - returns when all of the given states aren't set. Remember that it's an `async` function, and waiting for it is equivalent of event emitter's `once()` method, not `on()`, which means the code after `await` will be executed **only once**.
 
 Example:
 
 ```typescript
-const example = machine({
-  A: {},
-  B: {}
-});
+const example = machine(['A', 'B'])
 async function waitTest() {
-  await example.when(["A", "B"]);
-  console.log("ok");
+  await example.when(['A', 'B'])
+  console.log('ok')
 }
-example.add("A");
-example.add("B"); // prints 'ok'
-example.is(); // -> ['A', 'B']
+waitTest()
+example.add('A')
+example.add('B') // prints 'ok'
+example.is() // -> ['A', 'B']
 ```
+
+`// TODO will change in the newer versions`
 
 ## Pipes - connections between machines
 
@@ -718,27 +725,27 @@ Modeling complex systems using one machine only is practically impossible. Just 
 
 `// TODO - list the features`
 
-Piping API looks like following:
+Piping API looks like the following:
 
-* `pipeRemove( state: string, machine: AsyncMachine, target_state?: string, flags?: PipeFlags)`
-* `pipeAll(machine: AsyncMachine, flags?: PipeFlags)`
 * `pipe( states?: (TStates | BaseStates) | (TStates | BaseStates)[], machine?: AsyncMachine, flags?: PipeFlags)`
+* `pipeAll(machine: AsyncMachine, flags?: PipeFlags)`
+* `pipeRemove( state: string, machine: AsyncMachine, target_state?: string, flags?: PipeFlags)`
 
 Example:
 
 ```typescript
-const m1 = machine(["A"]);
-const m2 = machine(["A"]);
-m1.pipe("A", m2);
-m1.add("A");
-m2.is(); // -> ['A']
+const m1 = machine(['A'])
+const m2 = machine(['A'])
+m1.pipe('A', m2)
+m1.add('A')
+m2.is() // -> ['A']
 ```
 
 The default piping behavior acts as follows:
 
 * piped state in the target machine reflects the same state in the source machine
 * the mutation is not negotiable - this means the target machine can reject the state while the source machine still accepts it
-* mutation is scheduled on the target machine queue (more on that in the [queues section])
+* mutation is scheduled on the target machine's queue (more on that in the [Queues section]())
 
 You can modify the default behavior by passing `PipeFlags`, which are implemented as a binary enum. Only `NEGOTIATION` and `INVERT` can be mixed together though.
 
@@ -749,26 +756,27 @@ export enum PipeFlags {
   NEGOTIATION = 1,
   INVERT = 1 << 2,
   LOCAL_QUEUE = 1 << 3,
-  // TODO write tests for this
   NEGOTIATION_BOTH = 1 << 4
 }
 ```
 
 Example of piping with a different name and negotiation:
+
 `// TODO example`
 
 Example of inverted piping with a different:
 
 ```typescript
-import { PipeFlags } from "asyncmachine";
-const m1 = machine(["A"]);
-const m2 = machine(["Z"]);
-m1.add("A");
-m1.pipe("A", m2, "Z", PipeFlags.INVERT);
-m2.is(); // -> ['Z']
+import { PipeFlags } from 'asyncmachine'
+const m1 = machine(['A'])
+const m2 = machine(['Z'])
+m1.add('A')
+m1.pipe('A', m2, 'Z', PipeFlags.INVERT)
+m2.is() // -> ['Z']
 ```
 
 Example of piping on the source's machine queue:
+
 `// TODO example`
 
 ## Queue and machine locks
@@ -780,20 +788,20 @@ Once you have more than one machine and let them talk to each other you can hit 
 1.  machine 2 starts a transition
 1.  machine 2 tries to mutate machine 1
 
-What happens now is that machine 1 can't take make a synchronous mutation, because it's **machine lock** is active. Instead the mutation gets **queued into it's local queue** and will be executed once the transition from the first step (and possibly other queued ones) finish, after which the mutation from the point four will be executed. When you try to mutate a locked machine, the mutation method will return `null`. You can check if a machine is currently locked using the `example.duringTransition()` method.
+What happens now is that machine 1 can't take make a synchronous mutation, because it's **machine lock** is active. Instead, the mutation gets **queued into it's local queue** and will be executed once the transition from the first step (and possibly other queued ones) finishes, after which the mutation from the point four will be executed. When you try to mutate a locked machine, the mutation method will return `null`. You can check if a machine is currently locked using the `duringTransition()` method.
 
 Example / [live demo](https://stackblitz.com/edit/asyncmachine-queues?file=index.ts)
 
 ```typescript
-const m1 = machine(["A", "B"]).id("m1");
-const m2 = machine(["Z", "Y"]).id("m2");
+const m1 = machine(['A', 'B']).id('m1')
+const m2 = machine(['Z', 'Y']).id('m2')
 m1.A_state = function() {
-  m2.add("Z");
-};
+  m2.add('Z')
+}
 m2.Z_state = function() {
-  m1.add("B");
-};
-m1.add("A");
+  m1.add('B')
+}
+m1.add('A')
 ```
 
 Log:
@@ -817,11 +825,11 @@ Besides machine locks, there're also queue locks. The purpose of those come from
 Example:
 
 ```typescript
-const m1 = machine(["A"]);
-const m2 = machine(["Z"]);
+const m1 = machine(['A'])
+const m2 = machine(['Z'])
 // activate 'A' in m1 using the m2's queue
-m2.add(m1, "A");
-m1.is(); // -> ['A']
+m2.add(m1, 'A')
+m1.is() // -> ['A']
 ```
 
 ### Queue-based race condition
@@ -836,13 +844,13 @@ Example / [live demo](https://stackblitz.com/edit/asyncmachine-queues-race-condi
 
 ```typescript
 // define transitions
-const m1 = machine(["A", "B"]).id("m1");
-const m2 = machine(["Z", "Y"]).id("m2");
+const m1 = machine(['A', 'B']).id('m1')
+const m2 = machine(['Z', 'Y']).id('m2')
 m1.A_state = function() {
-  m2.add(m1, "B");
-};
+  m2.add(m1, 'B')
+}
 // make changes
-m1.add("A");
+m1.add('A')
 ```
 
 This type of race condition should be fixed in the next version of AsyncMachine.
@@ -853,35 +861,35 @@ All the mutations we talked about so far are **immediate**, which means they'll 
 
 * Listeners
   ```typescript
-  const example = machine(["Clicked"]);
+  const example = machine(['Clicked'])
   example.Clicked_state = function(event) {
-    console.log("clicked");
-  };
-  document.addEventListener("click", example.addByListener("Clicked"));
-  document.dispatchEvent(new Event("click"));
+    console.log('clicked')
+  }
+  document.addEventListener('click', example.addByListener('Clicked'))
+  document.dispatchEvent(new Event('click'))
   // prints 'clicked'
   ```
 * Callbacks (the error param is handled automatically)
   ```typescript
-  import * as fs from "fs";
-  const example = machine(["FileRead"]);
+  import * as fs from 'fs'
+  const example = machine(['FileRead'])
   // notice the lack of the `err` param
   example.FileRead_state = function(data) {
-    console.log("content", data);
-  };
-  fs.readFile("foo", example.addByCallback("FileRead"));
+    console.log('content', data)
+  }
+  fs.readFile('foo', example.addByCallback('FileRead'))
   // prints 'content', ...
   ```
 * The next tick
   ```typescript
-  const example = machine(["A"]);
+  const example = machine(['A'])
   example.A_state = function() {
-    console.log("A");
-  };
-  console.log("before");
+    console.log('A')
+  }
+  console.log('before')
   // equals to setTimeout(example.addByListener('A'), 0)
-  example.addNext("A");
-  console.log("after");
+  example.addNext('A')
+  console.log('after')
   // prints 'before', 'after', 'A'
   ```
 
@@ -894,12 +902,12 @@ class AM {
   addByListener(
     states: string[] | string,
     ...params: any[]
-  ): (...params: any[]) => void;
+  ): (...params: any[]) => void
   addByCallback(
     states: string[] | string,
     ...params: any[]
-  ): (err?: any, ...params: any[]) => void;
-  addNext(states: string[] | string, ...params: any[]): number;
+  ): (err?: any, ...params: any[]) => void
+  addNext(states: string[] | string, ...params: any[]): number
 }
 ```
 
@@ -910,12 +918,12 @@ class AM {
   dropByListener(
     states: string[] | string,
     ...params: any[]
-  ): (...params: any[]) => void;
+  ): (...params: any[]) => void
   dropByCallback(
     states: string[] | string,
     ...params: any[]
-  ): (err?: any, ...params: any[]) => void;
-  dropNext(states: string[] | string, ...params: any[]): number;
+  ): (err?: any, ...params: any[]) => void
+  dropNext(states: string[] | string, ...params: any[]): number
 }
 ```
 
@@ -926,12 +934,12 @@ class AM {
   setByListener(
     states: string[] | string,
     ...params: any[]
-  ): (...params: any[]) => void;
+  ): (...params: any[]) => void
   setByCallback(
     states: string[] | string,
     ...params: any[]
-  ): (err?: any, ...params: any[]) => void;
-  setNext(states: string[] | string, ...params: any[]): number;
+  ): (err?: any, ...params: any[]) => void
+  setNext(states: string[] | string, ...params: any[]): number
 }
 ```
 
@@ -947,14 +955,14 @@ When two states are mutually exclusive (eg they represent **an async action and 
 
 ```typescript
 const example = machine({
-  A: { drop: ["B"] },
-  B: { drop: ["A"] }
-});
-example.add("A");
-example.add("B");
-example.is(); // -> 'B'
-example.add("A");
-example.is(); // -> 'A'
+  A: { drop: ['B'] },
+  B: { drop: ['A'] }
+})
+example.add('A')
+example.add('B')
+example.is() // -> 'B'
+example.add('A')
+example.is() // -> 'A'
 ```
 
 **Implied and blocked by a dropped one**
@@ -965,15 +973,15 @@ Example using `Wet`, `Dry` and `Water` ([live version](https://stackblitz.com/ed
 
 ```typescript
 const example = machine({
-  Wet: { require: ["Water"] },
-  Dry: { drop: ["Wet"] },
-  Water: { add: ["Wet"], drop: ["Dry"] }
-});
-example.add("A");
-example.add("B");
-example.is(); // -> 'B'
-example.add("A");
-example.is(); // -> 'A'
+  Wet: { require: ['Water'] },
+  Dry: { drop: ['Wet'] },
+  Water: { add: ['Wet'], drop: ['Dry'] }
+})
+example.add('A')
+example.add('B')
+example.is() // -> 'B'
+example.add('A')
+example.is() // -> 'A'
 ```
 
 Log:
@@ -1003,20 +1011,20 @@ Example:
 
 ```typescript
 // LOG_LEVEL can be 1|2|3
-const LOG_LEVEL = 1;
+const LOG_LEVEL = 1
 const example = machine({
   A: {},
   B: { auto: true }
-});
+})
 // logLevel() method is chainable
-example.logLevel(LOG_LEVEL).id("example");
+example.logLevel(LOG_LEVEL).id('example')
 // register a handler for state A
-example.A_state = function() {};
+example.A_state = function() {}
 // register a rejecting handler for B's negotiation handler
 example.B_enter = function() {
-  return false;
-};
-example.add("A");
+  return false
+}
+example.add('A')
 ```
 
 Log level 1
@@ -1059,12 +1067,12 @@ Promises are present in [final transition handlers]() (in form of `async` method
 Example:
 
 ```typescript
-import * as fs from "fs";
-const example = machine(["FileRead"]);
-fs.readFile("foo", example.addByCallback("FileRead"));
+import * as fs from 'fs'
+const example = machine(['FileRead'])
+fs.readFile('foo', example.addByCallback('FileRead'))
 example.last_promise.then(data => {
-  console.log("content", data);
-});
+  console.log('content', data)
+})
 // prints 'content', ...
 ```
 
@@ -1073,13 +1081,13 @@ example.last_promise.then(data => {
 Difference between node-style callbacks and event emitter listeners is **the way they handle errors**. Common callback looks like `function(err, data) { /* ... */ }` and the whole node's standard library uses this pattern. AsyncMachine supports it too and **automatically handles the error param**, passing it as an exception mutation (in case of an error).
 
 ```typescript
-import * as fs from "fs";
-const example = machine(["FileRead"]);
+import * as fs from 'fs'
+const example = machine(['FileRead'])
 // notice the lack of the `err` param
 example.FileRead_state = function(data) {
-  console.log("content", data);
-};
-fs.readFile("foo", example.addByCallback("FileRead"));
+  console.log('content', data)
+}
+fs.readFile('foo', example.addByCallback('FileRead'))
 // prints 'content', ...
 ```
 
@@ -1097,12 +1105,12 @@ Example:
 
 ```typescript
 // define transitions
-const example = machine(["A", "B"]);
-example.add("A");
-example.once("tick", (states_before: string[]) => {
-  console.log(states_before);
-});
-example.add("B"); // prints '["A"]'
+const example = machine(['A', 'B'])
+example.add('A')
+example.once('tick', (states_before: string[]) => {
+  console.log(states_before)
+})
+example.add('B') // prints '["A"]'
 ```
 
 ### Object Oriented APIs
@@ -1116,22 +1124,22 @@ If all of the defined properties are states, then you can you the `registerAll()
 Example:
 
 ```typescript
-import AsyncMachine from "asyncmachine";
+import AsyncMachine from 'asyncmachine'
 class Machine extends AsyncMachine {
-  A: {};
-  B: {};
+  A: {}
+  B: {}
 
   constructor() {
-    super();
-    this.states_all; // -> []
+    super()
+    this.states_all // -> []
 
-    this.registerAll();
+    this.registerAll()
     // ...or...
-    this.register("A", "B");
+    this.register('A', 'B')
 
-    this.states_all; // -> ['A', 'B']
-    this.add("A"); // -> true
-    this.is(); // -> ['A']
+    this.states_all // -> ['A', 'B']
+    this.add('A') // -> true
+    this.is() // -> ['A']
   }
 }
 ```
@@ -1141,8 +1149,8 @@ class Machine extends AsyncMachine {
 Defining listeners on every instance is wasteful and defining classes can be to expresive for some, that's why AsyncMachine provides **prototypal inheritance** API. This way of inheritance can not only simulate classic OOP class model, but also dynamically assign prototypes to objects. The latter solution will be used here, but first let's illustrate a simple example using plain JS:
 
 ```typescript
-const a = { x: 1, y: 1 };
-const b = Object.create(a);
+const a = { x: 1, y: 1 }
+const b = Object.create(a)
 b.x = 2
 console.log(b.x, b.y) // prints '1 2'
 console.log(a.x, a.y) // prints '1 1'
@@ -1151,10 +1159,10 @@ console.log(a.x, a.y) // prints '1 1'
 What happened above, is that the variable `b` inherited all the properties from variable `a`, but every new assignment made on `b` won't propagate to `a`. That's exactly the way **prototypal children** work in AsyncMachine. Consider the following example:
 
 ```typescript
-const parent = machine(["A", "B"]);
+const parent = machine(['A', 'B'])
 parent.B_enter = function() {
   console.log('foo')
-};
+}
 parent.add('A') // -> true
 const child = parent.createChild()
 child.is() // -> []
@@ -1165,19 +1173,21 @@ parent.is() // -> ['A']
 ```
 
 Prototypal children inherit:
-- transition handlers
-- registered states
-- class methods
-- log handlers
+
+* transition handlers
+* registered states
+* class methods
+* log handlers
 
 The following get reset:
-- active states
-- state clocks
-- queue
-- machine lock
-- queue lock
-- event listeners
-- pipes
+
+* active states
+* state clocks
+* queue
+* machine lock
+* queue lock
+* event listeners
+* pipes
 
 ### TypeScript types generator
 
@@ -1213,6 +1223,7 @@ There's three ways to debug a machine:
 ### Logging system
 
 Already discussed in the [logging section](), quick example below:
+
 ```typescript
 const example = machine(['A']).id('example')
 example.logLevel(3)
@@ -1229,6 +1240,7 @@ Outputs:
 ### Dumping the current state
 
 You can dump the current state of a machine using `statesToString(show_inactive: boolean)`
+
 ```typescript
 const example = machine(['A', 'B', 'C'])
 example.add('A')
@@ -1244,16 +1256,17 @@ example
   -B (0)
   -C (0)
 ```
-  
+
 ### [AsyncMachine Inspector](https://github.com/TobiaszCudnik/asyncmachine-inspector)
 
 AsyncMachine Inspector is both **a debugger and a visual inspector**, which allows stepping through time while seeing:
- * synchronized log view
- * current
- * adjacent transitions
- * queues
- * custom summary output
- * and **even activate states remotely**
+
+* synchronized log view
+* current
+* adjacent transitions
+* queues
+* custom summary output
+* and **even activate states remotely**
 
 It's a great educational tool too and is used by almost every example in this book. It allows you to connect to a live server or load (and save) JSON snapshots.
 
