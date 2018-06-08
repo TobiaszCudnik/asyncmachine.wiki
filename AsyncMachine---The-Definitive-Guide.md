@@ -43,7 +43,7 @@ This guide includes many examples to make understanding of those concepts as eas
 import { machine } from "asyncmachine";
 ```
 
-They also assume you have the npm module installed:
+It's also required to have the npm module installed:
 
 ```
 npm install asyncmachine
@@ -1205,13 +1205,64 @@ $ am-types --help
 
 # Debugging
 
+If you got to this section you know everything about AsyncMachine, at least theory, but now new problems arise - complex network of machines with a lot of mutations can be hard to wrap your head around, especially without having proper tooling. Let's start step by step.
+
+There's three ways to debug a machine:
+
+### Logging system
+
+Already discussed in the [logging section](), quick example below:
 ```typescript
-example.statesToString(true);
+const example = machine(['A']).id('example')
+example.logLevel(3)
+example.add('A')
 ```
 
-## Inspector
+Outputs:
 
-* [inspector / debugger available](https://github.com/TobiaszCudnik/asyncmachine-inspector)
+```
+[example] [add] A
+[example] [states] +A
+```
+
+### Dumping the current state
+
+You can dump the current state of a machine using `statesToString(show_inactive: boolean)`
+```typescript
+const example = machine(['A', 'B', 'C'])
+example.add('A')
+example.statesToString(true)
+```
+
+Outputs:
+
+```
+example
+  A (1)
+  -Exception (0)
+  -B (0)
+  -C (0)
+```
+  
+### [AsyncMachine Inspector](https://github.com/TobiaszCudnik/asyncmachine-inspector)
+
+AsyncMachine Inspector is both **a debugger and a visual inspector**, which allows stepping through time while seeing:
+ * synchronized log view
+ * current
+ * adjacent transitions
+ * queues
+ * custom summary output
+ * and **even activate states remotely**
+
+It's a great educational tool too and is used by almost every example in this book. It allows you to connect to a live server or load (and save) JSON snapshots.
+
+[![AsyncMachine inspector demo video](https://camo.githubusercontent.com/706a33e8480b263585ff75a80cea740c6bf792ea/687474703a2f2f746f626961737a6375646e696b2e6769746875622e696f2f6173796e636d616368696e652d696e73706563746f722f73616d706c652e706e67)](http://tobiaszcudnik.github.io/asyncmachine-inspector/sample.mp4)
+
+You can find more about the project on the GitHub:<br>
+https://github.com/TobiaszCudnik/asyncmachine-inspector
+
+Or try it live on StackBlitz:<br>
+https://stackblitz.com/edit/asyncmachine-inspector-starter
 
 # Terminology
 
@@ -1227,5 +1278,3 @@ example.statesToString(true);
 * Negotiation Handlers
 * Final Handlers
 * Explicit states
-
-# Further reading
