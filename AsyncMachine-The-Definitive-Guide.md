@@ -35,6 +35,7 @@ Features:
 * synchronous mutations
 * negotiation
 * cancellation
+* automatic states
 * exception handling
 
 This guide includes many examples to make understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples makes use of the [machine factory](), which imports have been skipped for readability purposes. Assume that every example starts with:
