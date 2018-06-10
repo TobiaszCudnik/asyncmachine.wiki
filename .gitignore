@@ -1,5 +1,6 @@
 # Created by .ignore support plugin (hsz.mobi)
 /.idea/
-/AsyncMachine-The-Definitive-Guide.html
+/tmp/*
 /package-lock.json
 /test.js
+/AsyncMachine-The-Definitive-Guide.pdf
