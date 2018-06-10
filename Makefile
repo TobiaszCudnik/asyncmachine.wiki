@@ -1,6 +1,8 @@
 PDF=./node_modules/.bin/puppeteer-pdf
+TOC=./node_modules/.bin/markdown-toc
 
 pdf:
+	make toc
 	make html
 	make fix-github-styling
 	make merge
@@ -25,3 +27,5 @@ html-to-pdf:
 		--marginLeft 50px \
 		--marginRight 50px \
 
+toc:
+	$(TOC) AsyncMachine-The-Definitive-Guide.md > _Sidebar.md

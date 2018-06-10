@@ -18,6 +18,7 @@
   "homepage": "https://github.com/TobiaszCudnik/asyncmachine.wiki#readme",
   "dependencies": {
     "jquery": "^3.3.1",
+    "markdown-toc": "^1.2.0",
     "puppeteer-pdf": "^1.1.3"
   }
 }
