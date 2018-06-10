@@ -1097,7 +1097,7 @@ Event emitter listeners are supported for delayed mutations in the same way as n
 
 **Event emitter API**
 
-Besides supporting event emitters as a mutation input, AsyncMachine exposes it's own event using the underlying emitter. Important difference between a standard one and the one used here is cancellation - once a listener returns `false`, the event propagation stops. It's used mostly by the [negotiation transition handlers](). The list of all events emitted by an instance of AsyncMachine can be found in the [API docs](https://tobiaszcudnik.github.io/asyncmachine/interfaces/iemit.html) along with the [event emitter API](https://tobiaszcudnik.github.io/asyncmachine/classes/eventemitter.html).
+Besides supporting event emitters as a mutation input, AsyncMachine exposes it's own event using the underlying emitter. Important difference between a standard one and the one used here is cancellation - once a listener returns `false`, the event propagation stops. It's used mostly by the [negotiation transition handlers](). The list of all events emitted by an instance of AsyncMachine can be found in the [API docs](https://tobiaszcudnik.github.io/asyncmachine/api/interfaces/iemit.html) along with the [event emitter API](https://tobiaszcudnik.github.io/asyncmachine/api/classes/eventemitter.html).
 
 You probably won't have to work with them, but the most noticeable one is `tick`, which fires every time the machine's state changes, which is usefull with eg performing repaints.
 
@@ -1115,7 +1115,7 @@ example.add('B') // prints '["A"]'
 
 ### Object Oriented APIs
 
-All of the examples here use the `machine` factory, as it's the shortest way to compose a working machine. This factory is just a facade to the main `AsyncMachine` class ([API docs](https://tobiaszcudnik.github.io/asyncmachine/classes/asyncmachine.html)) which you can easily subclass.
+All of the examples here use the `machine` factory, as it's the shortest way to compose a working machine. This factory is just a facade to the main `AsyncMachine` class ([API docs](https://tobiaszcudnik.github.io/asyncmachine/api/classes/asyncmachine.html)) which you can easily subclass.
 
 While using the OOP interface you have to do the state registration manually. More than that, when using TypeScript, you have to register them for every subclass because of the way attributes get initialized after the TS -> JS transpilation.
 
