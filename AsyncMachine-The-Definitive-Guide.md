@@ -4,7 +4,7 @@
 
 **AsyncMachine** is a modern state manager with intelligence built in.
 
-It's a combination of several different concepts, while still being a minimalistic (7.5kb gzip) library. It was born slowly over the years of writing complex JavaScript apps and other asynchronous systems. Most of all, it's a state machine, thus the label _Hybrid State Machine_.
+It's a combination of several different concepts, while still being a minimalistic (**7.5**kb gzip) library. It was born slowly over the years of writing complex JavaScript apps and other asynchronous systems. Most of all, it's a state machine, thus the label _Hybrid State Machine_.
 
 The project borrows from the following concepts (warning - buzzwords ahead):
 
@@ -499,7 +499,7 @@ Exceptions in AsyncMachine don't stop your machine from running. Instead, they a
 **Exception thrown in a synchronous [final handler]():**
 
 1.  Transition is during the fourth step, so the machine's state has already been replaced with the [target states]().
-1.  Not all of the [final handlers]() have been fully executed, so the machine's state isn't integral with the context.
+1.  Not all of the [final handlers]() have been fully executed and the states from non-executed handlers are removed from active states.
 1.  [Add mutation]() to the `Exception` state is prepended to the queue and the integrity should be manually restored.
 
 **Exception thrown in an `async` [final handler]():**
@@ -1274,6 +1274,8 @@ $ am-types --help
     $ am-types file.js -s
     $ am-types file.js -s -e my_state
 ```
+
+`// TODO source, cli and output examples`
 
 # Debugging
 
