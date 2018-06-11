@@ -2,9 +2,9 @@
 
 # Introduction
 
-**AsyncMachine** is a modern state manager with intelligence built it.
+**AsyncMachine** is a modern state manager with intelligence built in.
 
-It's a loose combination of several different concepts, while still being a pretty minimalistic library. It was born slowly over the years of writing complex JavaScript apps and other asynchronous systems. Most of all, it's a state machine, thus the label _Hybrid State Machine_.
+It's a combination of several different concepts, while still being a minimalistic library. It was born slowly over the years of writing complex JavaScript apps and other asynchronous systems. Most of all, it's a state machine, thus the label _Hybrid State Machine_.
 
 The project borrows from the following concepts (warning - buzzwords ahead):
 
@@ -38,7 +38,7 @@ Features:
 * automatic states
 * exception handling
 
-This guide includes many examples to makes understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples make use of the [`machine` factory](), which imports have been omitted for readability purposes. Assume that every example starts with:
+This guide includes many examples to makes understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples make use of the [`machine` factory](), which imports have been omitted for readability purposes. First, assume that every example starts with:
 
 ```typescript
 import { machine } from 'asyncmachine'
@@ -54,11 +54,11 @@ npm install asyncmachine
 
 ### Everything is a state
 
-The basic idea of AsyncMachine is very simple - **everything is a state**. A state represents certain abstraction in time. Classic example of a problem which can be easily solved using states is an elevator - it can be on each of the floors, it may be going down or up, it may have pushed buttons or it may be stopped. Some of those states can happen simultaneously, others are mutually exclusive.
+The fundamental idea of AsyncMachine is very simple - **everything is a state**. A state represents certain abstraction in time. A classic example of a problem which can be easily solved using the concept of states is an elevator - it can be on one of the floors, it may be going down or up, it may have pushed buttons or it may stand still. Some of those states can happen simultaneously, others can be mutually exclusive.
 
 ### State definition
 
-State definition is it's name and a JSON-like structure describing it's properties and relations (more about those later). Here's a TypeScript interface:
+State definition consists of a name and a JSON-like structure describing it's properties and relations (more about those later). Here's a TypeScript interface:
 
 ```typescript
 interface IState {
@@ -76,13 +76,13 @@ interface IState {
 
 ### What to consider a "state"
 
-States represent a model of your program's input, output and side effects. The fact that certain states are active or not is based on the processed data and external APIs. In case of the elevator example mentioned above, you probably don't want to make every passenger a state described by it's name, although it could be useful to have states like `Empty`, `Boarded` and `Overfilled`.
+**Not all of you app's data should be considered *states***, as those represent a higher-level view on what's happening in your program.
 
-In short - **not all of you app's data should be considered "states"**, as those represent a higher-level view on what's happening in your program.
+States represent a model of your program's input, output and side effects. The fact that certain states are active or not is based on the processed data and external APIs. In case of the elevator example mentioned above, you probably don't want to make every passenger a state described by it's name, although it could be useful to have states like `Empty`, `Boarded` and `Overcapacity`.
 
 ### Asynchronous state
 
-Considering that everything is a state, representing asynchrony can be achieved by creating two separate states - **in progress** and **done**. For example, when downloading a file, it would be `Downloading` and `Downloaded`. Having every meaningful action and event encapsulated as a state allows us to precisely react on input events. In case of the "download" example, we could've had another states called `ButtonPressed`, which triggers the download, but makes a different decision in case the state `Downloading` is currently active. Same goes for `Downloaded` which can behave differently if there has been another `Downloading` state since the download process began.
+Considering that everything is a state, representing asynchrony can be achieved by creating two separate states - **in progress** and **complete**. For example, when downloading a file, it would be `Downloading` and `Downloaded`. Having every meaningful action and event encapsulated as a *state* allows us to precisely react on input events. In case of the "download" example, we could've had another states called `ButtonPressed`, which triggers the download, but makes a different decision in case the state `Downloading` is currently active. Same goes for `Downloaded` which can behave differently if there has been another `Downloading` state since the download process began.
 
 ### Mutating the state
 
@@ -179,15 +179,27 @@ const example = machine(['A'])
 example.id('example')
 ```
 
-### State clocks
+### State Clocks
 
 **Every state has a clock**, which increments every time a state changes from being in-active to active. The purpose of a state clock is to distinguish different instances of the same state. Like in the "download" example about a button and a download process, the `Downloaded` state can check if it has been originated by the current `Downloading` state. This prevents a common race condition in JavaScript called a **double callback execution**.
 
 The API for the clock is as trivial as `clock(state: string): number`. In most cases the calls to the clock are done by higher order functions, but being aware of the concept is crucial for understanding of how AsyncMachine works.
 
-### Checking the current state
+Example:
 
-Synchronous state checks are performed by the `is()` method. It serves both asserting a state and getting the current one. Consider the following example:
+```typescript
+const example = machine(['A', 'B', 'C'])
+example.add('A')
+example.add('A')
+example.clock('A') // -> 1
+example.drop('A')
+example.add('A')
+example.clock('A') // -> 2
+````
+
+### Checking The Current State
+
+Synchronous state checks are performed by the `is()` method. It serves both asserting the state and getting a set of currently active ones. Consider the following example:
 
 ```typescript
 const example = machine(['A', 'B', 'C'])
@@ -202,6 +214,30 @@ example.is('A', example.clock('A')) // -> true
 First four calls are pretty straightforward, while the last one can be harder to understand. What it does is it asserts that the given state is currently in that specific tick (of it's clock). Usually you'd store the clock beforehand and check it later in the execution (eg in a callback), like so:
 
 `// TODO clock example`
+
+The opposite of `is()` is `not()`, which returns `true` in case of all of the passed states aren't active. Example:
+
+```typescript
+const example = machine(['A', 'B', 'C', 'D'])
+example.add(['A', 'B'])
+
+// not(A) and not(C)
+example.not(['A', 'C']) // -> false
+// not(C) and not(D)
+example.not(['C', 'D']) // -> true
+```
+
+Another way to check the current state is the `any()` methods, which is a composition of `is()`-like calls and doesn't support the clock value.
+
+```typescript
+const example = machine(['A', 'B', 'C'])
+example.add(['A', 'B'])
+
+// A or C
+example.any('A', 'C') // -> true
+// (A and C) or C
+example.any(['A', 'C'], 'C') // -> false
+```
 
 ### Finite State Machine vs Multi State Machine
 
@@ -448,6 +484,8 @@ class AM {
 }
 ```
 
+`// TODO explain why the exception is cought re-thrown on the next tick`
+
 ### Exception During Transition Handlers
 
 Exceptions in AsyncMachine don't stop your machine from running. Instead, they add the `Exception` state and pass as much information to it as possible, allowing you to act accordingly. `Exception` and it's `Exception_state` handler are the only predefined state and a handler in the base `AsyncMachine` class.
@@ -511,7 +549,7 @@ interface IState {
 
 ### `add` relation
 
-The `add` relation tries to activate the listed states along with itself. Their activation is optional, meaning if any of those won't get accepted, the transition will still go through.
+The `add` relation (sometime called "implied") tries to activate the listed states along with itself. Their activation is optional, meaning if any of those won't get accepted, the transition will still go through.
 
 ```typescript
 const example = machine({
@@ -762,9 +800,19 @@ export enum PipeFlags {
 
 Example of piping with a different name and negotiation:
 
-`// TODO example`
+```typescript
+import { PipeFlags } from 'asyncmachine'
+const m1 = machine(['A', 'B', 'C'])
+const m2 = machine(['A', 'B', 'C'])
+m2.A_enter = function() {
+  return false
+}
+m1.pipe('A', m2, 'B', PipeFlags.NEGOTIATION)
+m1.add('A')
+m2.is('B') // -> false
+```
 
-Example of inverted piping with a different:
+Example of inverted piping with a different name:
 
 ```typescript
 import { PipeFlags } from 'asyncmachine'
@@ -776,6 +824,10 @@ m2.is() // -> ['Z']
 ```
 
 Example of piping on the source's machine queue:
+
+`// TODO example`
+
+You can pipe **all of the machine's states** using the `pipeAll()`. The `Exception` state is always excluded (you can pipe it manually though).
 
 `// TODO example`
 
@@ -869,6 +921,7 @@ All the mutations we talked about so far are **immediate**, which means they'll 
   document.dispatchEvent(new Event('click'))
   // prints 'clicked'
   ```
+  `// TODO explain how to properly catch erros from emitters`
 * Callbacks (the error param is handled automatically)
   ```typescript
   import * as fs from 'fs'
@@ -1006,6 +1059,7 @@ There's three level of logging:
 1.  Elementary state changes and important messages
 1.  Detailed relation resolution, called handlers, queued and rejected mutations
 1.  Verbose message like postponed mutations, pipe bindings, auto states
+1.  All the possible handlers
 
 Example:
 
@@ -1054,6 +1108,8 @@ Log level 3
 [example] [cancelled] B, A by the method B_enter
 ```
 
+`// TODO Log level 4`
+
 ## Consumer API overview
 
 ### Promises, callbacks and emitters
@@ -1062,7 +1118,12 @@ AsyncMachine tries to support all the possible API patterns present in JavaScrip
 
 **Promises**
 
-Promises are present in [final transition handlers]() (in form of `async` methods) and indirectly in every [delay mutation method](), which after getting called exposes a corresponding `Promise` object as the `instance.last_promise` attribute.
+Promises are present in [final transition handlers]() (in form of `async` methods) and indirectly in most of the [delay mutation methods](), which after getting called expose a corresponding `Promise` object as the `instance.last_promise` attribute.
+
+Delayed mutation methods who create a promise:
+
+* `...ByCallback`
+* `...ByListener`
 
 Example:
 
@@ -1236,6 +1297,12 @@ Outputs:
 [example] [add] A
 [example] [states] +A
 ```
+
+### `print_exception` Flag
+
+By default, when an exception is thrown it gets redirected to the `Exception_state` handler and **re-thrown on the next tick**, to avoid interrupting the current execution flow. You may want to see the exact moment when the exception has been thrown (eg to see the order in the logs), which is achievable by setting `print_exception` flag to `true` on a machine's instance, which will print the error with `console.error()`.
+
+This flag is automatically set if `logLevel()` is higher than `0`.
 
 ### Dumping the current state
 
