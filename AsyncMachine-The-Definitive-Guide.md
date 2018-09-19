@@ -2,20 +2,21 @@
 
 # Introduction
 
-**AsyncMachine** is a modern state manager with intelligence built in.
+**AsyncMachine** is a Relational State Machine .
 
 It's a combination of several different concepts, while still being a minimalistic (**7.5**kb gzipped) library. It was born slowly over the years of writing complex JavaScript apps and other asynchronous systems. Most of all, it's a state machine, thus the label _Hybrid State Machine_.
 
-The project borrows from the following concepts (warning - buzzwords ahead):
+It allows for easy:
 
-* Actor Model
-* Declarative Dependency Graph
-* Non-Deterministic State Machine
-* Async Control Flow
-* Declarative Scheduler
-* State Manager
-* Event Stream Processor
-* Aspect Oriented Programming
+* state management
+* parallel tasks
+* loose coupling
+* resource allocation / disposal
+* exception handling
+* fault tolerance
+* method cancellation
+
+It supports forming a network of state machines and can also be used as a simple state management library. Gzipped code is 7.5kb.
 
 # Basic topics
 
@@ -37,6 +38,7 @@ Features:
 * cancellation
 * automatic states
 * exception handling
+* [visual inspector / debugger](https://github.com/TobiaszCudnik/asyncmachine-inspector)
 
 This guide includes many examples to makes understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples make use of the [`machine` factory](), which imports have been omitted for readability purposes. First, assume that every example starts with:
 
@@ -779,26 +781,40 @@ m1.add('A')
 m2.is() // -> ['A']
 ```
 
-The default piping behavior acts as follows:
+The default piping behavior:
 
-* piped state in the target machine reflects the same state in the source machine
-* the mutation is not negotiable - this means the target machine can reject the state while the source machine still accepts it
+* piped state in the **target machine** reflects the same state in the **source machine**
+* the mutation is **not negotiable** - this means the target machine can reject the state while the source machine still accepts it
 * mutation is scheduled on the target machine's queue (more on that in the [Queues section]())
 
-You can modify the default behavior by passing `PipeFlags`, which are implemented as a binary enum. Only `NEGOTIATION` and `INVERT` can be mixed together though.
-
-Piping, similarly to **event emitter listeners** is executed right away in case the piped state is active (on in-active in case of `INVERT`).
+You can modify the default behavior by passing `PipeFlags`, which are implemented as a binary enum.
 
 ```typescript
 export enum PipeFlags {
   NEGOTIATION = 1,
   INVERT = 1 << 2,
   LOCAL_QUEUE = 1 << 3,
-  NEGOTIATION_BOTH = 1 << 4
+  FINAL = 1 << 4,
+  NEGOTIATION_ENTER = 1 << 5,
+  NEGOTIATION_EXIT = 1 << 6,
+  FINAL_ENTER = 1 << 7,
+  FINAL_EXIT = 1 << 8
 }
 ```
 
-Example of piping with a different name and negotiation:
+They can be freely mixed with some limitations - eg `NEGOTIATION` doesn't go with `FINAL`, although `NEGOTIATION_ENTER` can be mixed with `FINAL_EXIT`.
+
+Example combinations which are OK:
+```typescript
+const f = PipeFlags
+const example1 = f.NEGOTIATION & f.LOCAL_QUEUE
+const example2 = f.NEGOTIATION_ENTER & f.FINAL_EXIT & f.LOCAL_QUEUE
+const example3 = f.FINAL_ENTER & f.NEGOTIATION_EXIT & f.INVERT
+```
+
+Piping, similarly to **event emitter listeners** is [executed right away]() in case the piped state is active (or in-active in case of `INVERT`).
+
+Example of negotiable piping and a different name (when `m1.A` then `m2.B`):
 
 ```typescript
 import { PipeFlags } from 'asyncmachine'
@@ -812,7 +828,7 @@ m1.add('A')
 m2.is('B') // -> false
 ```
 
-Example of inverted piping with a different name:
+Example of non-negotiable inverted piping and a different name (when `m1.A` then no `m2.Z`):
 
 ```typescript
 import { PipeFlags } from 'asyncmachine'
