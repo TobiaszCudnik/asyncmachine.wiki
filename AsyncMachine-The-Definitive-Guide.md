@@ -807,9 +807,9 @@ They can be freely mixed with some limitations - eg `NEGOTIATION` doesn't go wit
 Example combinations which are OK:
 ```typescript
 const f = PipeFlags
-const example1 = f.NEGOTIATION & f.LOCAL_QUEUE
-const example2 = f.NEGOTIATION_ENTER & f.FINAL_EXIT & f.LOCAL_QUEUE
-const example3 = f.FINAL_ENTER & f.NEGOTIATION_EXIT & f.INVERT
+const example1 = f.NEGOTIATION | f.LOCAL_QUEUE
+const example2 = f.NEGOTIATION_ENTER | f.FINAL_EXIT | f.LOCAL_QUEUE
+const example3 = f.FINAL_ENTER | f.NEGOTIATION_EXIT | f.INVERT
 ```
 
 Piping, similarly to **event emitter listeners** is [executed right away]() in case the piped state is active (or in-active in case of `INVERT`).
