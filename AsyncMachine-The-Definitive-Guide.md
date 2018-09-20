@@ -802,13 +802,20 @@ export enum PipeFlags {
 }
 ```
 
-They can be freely mixed with some limitations - eg `NEGOTIATION` doesn't go with `FINAL`, although `NEGOTIATION_ENTER` can be mixed with `FINAL_EXIT`.
+They can be freely mixed which will only result in more events being bound. The only exception is `LOCAL_QUEUE` and `NEGOTIATION` (or partial negotiation). That's because the negotiation phase needs a synchronous result, while `LOCAL_QUEUE` puts the piped mutation farther in the (currently executing) queue.
 
-Example combinations which are OK:
+Example combinations:
 ```typescript
 const f = PipeFlags
+// pipes 'enter' and 'exit' negotiation events and schedules the mutation 
+// on the local queue
 const example1 = f.NEGOTIATION | f.LOCAL_QUEUE
-const example2 = f.NEGOTIATION_ENTER | f.FINAL_EXIT | f.LOCAL_QUEUE
+// negotiate the states activation ('enter') with the target machine
+// but omit it when negotiation de-activation ('end' instead of 'exit')
+const example2 = f.NEGOTIATION_ENTER | f.FINAL_EXIT
+// don't include the target machine in the negotiation when activating ('state')
+// but ask the target machine about the de-activation ('exit')
+// also invert the activation / deactivation (flip 'add' and 'drop')
 const example3 = f.FINAL_ENTER | f.NEGOTIATION_EXIT | f.INVERT
 ```
 
