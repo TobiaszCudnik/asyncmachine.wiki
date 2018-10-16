@@ -24,20 +24,20 @@ AsyncMachine is best to be described by simply listing its components and featur
 
 Components:
 
-* states
-* transitions
-* relations
-* clocks
-* pipes
-* queues
+* [states](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#states)
+* [transitions](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#transitions)
+* [relations](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#state-relations)
+* [clocks](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#state-clocks)
+* [pipes](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#pipes---connections-between-machines)
+* [queues](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#queue-and-machine-locks)
 
 Features:
 
-* synchronous mutations
-* negotiation
-* cancellation
-* automatic states
-* exception handling
+* [synchronous mutations](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#mutating-the-state)
+* [state negotiation](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#aborting-by-negotiation-handlers)
+* [cancellation](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#abort-functions)
+* [automatic states](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#auto-states)
+* [exception handling](https://github.com/TobiaszCudnik/asyncmachine/wiki/AsyncMachine-The-Definitive-Guide#exception-as-a-state)
 * [visual inspector / debugger](https://github.com/TobiaszCudnik/asyncmachine-inspector)
 
 This guide includes many examples to makes understanding of those concepts as easy as possible. They contain visual representation where applicable and each of them can be edited and inspected live on Stackblitz. Every method is linked to the [API docs]() and method signatures are provided using [TypeScript definitions](). Almost all of the examples make use of the [`machine` factory](), which imports have been omitted for readability purposes. First, assume that every example starts with:
@@ -88,7 +88,7 @@ Considering that everything is a state, representing asynchrony can be achieved 
 
 ### Mutating the state
 
-In AsyncMachine, **every state mutation is synchronous** and executed by a transition (but let's not worry about transitions just yet). This takes an advantage of the event loop, which also is always synchronous during a single tick. Here are the most basic methods to alter the state of a machine:
+In AsyncMachine, **every state mutation is synchronous** and executed by a transition (but let's not worry about transitions just yet). This takes an advantage of the event loop, which is also always synchronous during a single tick. Here are the most basic methods to alter the state of a machine:
 
 #### `add` mutation
 
