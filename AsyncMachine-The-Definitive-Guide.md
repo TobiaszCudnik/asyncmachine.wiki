@@ -4,7 +4,7 @@
 
 **AsyncMachine** is a Relational State Machine .
 
-It's a combination of several different concepts, while still being a minimalistic (**7.5**kb gzipped) library. It was born slowly over the years of writing complex JavaScript apps and other asynchronous systems. Most of all, it's a state machine, thus the label _Hybrid State Machine_.
+AsyncMachine is a relational state machine made for declarative flow control. It supports multiple states simultaneously, executes methods based on a dependency graph and provides an event emitter.
 
 It allows for easy:
 
@@ -1299,6 +1299,11 @@ $ am-types --help
 ```
 
 `// TODO source, cli and output examples`
+`// TODO explain how to use the machine generic`
+
+```typescript
+machine<'A'|'B'|'C'|'D'>(['A', 'B', 'C', 'D'])
+```
 
 # Debugging
 
